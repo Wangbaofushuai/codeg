@@ -3964,7 +3964,9 @@
         "jumpToPreviousUserMessage": "跳轉到上一條使用者訊息",
         "showMore": "展開",
         "showLess": "收合",
-        "resizeWidth": "拖曳調整聊天區域寬度 · 雙擊恢復預設"
+        "resizeWidth": "拖曳調整聊天區域寬度 · 雙擊恢復預設",
+        "rollbackMessage": "回退到此訊息之前",
+        "rollbackMessageBusy": "請等待目前回覆結束後再回退"
       },
       "liveTurnStats": {
         "elapsedHours": "{value} 小時",
@@ -4484,6 +4486,38 @@
       "proposedPlan": {
         "title": "計劃提案",
         "planning": "規劃中…"
+      },
+      "rollback": {
+        "title": "回退到此訊息之前",
+        "description": "將對話上下文與/或工作區檔案還原至傳送此訊息前的快照狀態。",
+        "targetMessage": "目標訊息",
+        "loadingPreview": "正在檢查快照與工作區變更...",
+        "modeBoth": "同時回退對話 + 工作區",
+        "modeBothDesc": "截斷此訊息及之後的對話歷史，並將工作區檔案還原至傳送前的狀態。",
+        "modeConversation": "僅回退對話",
+        "modeConversationDesc": "僅截斷此訊息及之後的對話上下文，保留目前工作區檔案不變。",
+        "modeWorkspace": "僅回退工作區",
+        "modeWorkspaceDesc": "僅將工作區檔案還原至傳送前快照，保留完整對話記錄。",
+        "affectedFilesTitle": "受影響的工作區檔案（{count} 個）",
+        "truncatedHint": "僅顯示前 200 個檔案",
+        "noWorkspaceChanges": "工作區與該快照完全一致（無檔案變更）。",
+        "fileRestore": "復原",
+        "fileRevert": "還原",
+        "fileDelete": "刪除",
+        "refillComposer": "回退後將原訊息文字填回輸入框",
+        "cancel": "取消",
+        "confirm": "確認回退",
+        "rollingBack": "正在回退...",
+        "busy": "請等待目前回覆結束後再執行回退。",
+        "successBoth": "已回退對話上下文並還原工作區（變更 {count} 個檔案）。",
+        "successConversation": "已回退對話上下文。",
+        "successWorkspace": "已還原工作區檔案（變更 {count} 個檔案）。",
+        "failed": "回退失敗：{error}",
+        "reasonNoCheckpoint": "傳送此訊息前未記錄工作區快照。",
+        "reasonUnsupportedAgent": "此智能體暫不支援回退中途輪次的對話上下文（仍可單獨回退工作區或第 1 則訊息）。",
+        "reasonConnectionRequired": "請先連線該工作階段再執行對話回退。",
+        "reasonMissingCursor": "此訊息尚未與智能體記錄完成同步。",
+        "reasonNoSession": "目前對話尚未綁定底層智能體工作階段。"
       }
     },
     "diffPreview": {
@@ -8896,7 +8930,9 @@
         "importTitle": "選擇要匯入的技能資料夾",
         "importFailed": "資料夾沒有匯入。",
         "harness": "從 SRN Harness 探索",
-        "harnessHint": "瀏覽 SRN Harness 上的技能。"
+        "harnessHint": "瀏覽 SRN Harness 上的技能。",
+        "importGithub": "從 GitHub 匯入技能",
+        "importGithubHint": "輸入 GitHub 倉庫網址自動掃描 SKILL.md，並選擇全域或專案內部安裝。"
       },
       "list": {
         "label": "Codeg 管理的技能",
@@ -9359,6 +9395,49 @@
       },
       "settingsWindow": {
         "acknowledgementRequired": "這項變更也會波及共用同一個技能資料夾的其他智能體。請到工作區的駕馭工程頁面（駕馭工程 › 技能或技能包）去做，那裡會列出受影響的智能體並先請你確認。"
+      },
+      "githubImport": {
+        "title": "從 GitHub 匯入技能",
+        "description": "輸入 GitHub 或 Git 倉庫網址自動掃描包含 SKILL.md 的資料夾，並選擇安裝到全域或指定專案。",
+        "repoLabel": "倉庫網址",
+        "repoPlaceholder": "owner/repo、https://github.com/owner/repo 或 git@github.com:owner/repo.git",
+        "subpathLabel": "可選子路徑",
+        "subpathPlaceholder": "例如 skills",
+        "branchLabel": "分支或 Tag（可選）",
+        "branchPlaceholder": "預設分支",
+        "scanButton": "掃描技能",
+        "scanning": "正在掃描...",
+        "foundCount": "共發現 {count} 個技能",
+        "filterPlaceholder": "篩選技能...",
+        "selectAll": "全選",
+        "deselectAll": "取消全選",
+        "emptyScan": "該倉庫路徑下未掃描到包含 SKILL.md 的目錄。",
+        "existsInGlobalBadge": "全域已存在",
+        "fileCount": "{count} 個檔案",
+        "destinationTitle": "安裝位置",
+        "scopeGlobal": "全域安裝（Codeg 倉庫）",
+        "scopeGlobalDesc": "儲存到 ~/.codeg/skills，並可立即為選定的全域智能體啟用。",
+        "scopeProject": "專案內部安裝",
+        "scopeProjectDesc": "直接安裝到指定專案的技能目錄中。",
+        "globalAgentsHint": "可選：安裝後立即為以下全域智能體啟用：",
+        "projectFolderLabel": "目標專案",
+        "projectFolderPlaceholder": "選擇或輸入專案路徑",
+        "browseCustomFolder": "瀏覽其他目錄...",
+        "projectTargetLabel": "專案內目錄",
+        "targetShared": "通用共享目錄",
+        "targetOpenCode": "OpenCode",
+        "targetGrok": "Grok",
+        "targetClaude": "Claude Code",
+        "targetCodex": "Codex",
+        "targetGemini": "Gemini",
+        "targetCursor": "Cursor",
+        "overwriteExisting": "覆蓋同名已有技能",
+        "cancel": "取消",
+        "installButton": "安裝所選技能 ({count})",
+        "installing": "正在安裝...",
+        "installSuccess": "已成功安裝 {count} 個技能。",
+        "installPartial": "已安裝 {installed} 個技能，略過 {skipped} 個。",
+        "installAllSkipped": "已略過 {count} 個技能：{reasons}"
       }
     },
     "packs": {

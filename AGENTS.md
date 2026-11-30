@@ -121,3 +121,19 @@ INSTA_UPDATE=auto cargo test --features test-utils     # 自动写新 .snap
 - ESLint：next/core-web-vitals + typescript + prettier
 - TypeScript：strict 模式，启用 `noUnusedLocals` 和 `noUnusedParameters`
 - Rust：2021 edition，使用 `thiserror` 定义错误类型
+
+## 二开扩展与仓库约定（Fork: `Wangbaofushuai/codeg`）
+
+- **上游同步**：`origin` 指向个人 Fork（`Wangbaofushuai/codeg`），`upstream` 指向原仓库（`spacering-net/codeg`）。严禁在 `.git/config`、文档或代码中保存明文凭据/Token。
+- **构建与验证策略**：本地运行环境为 Linux（Node.js 24 + pnpm，无本地 Rust 工具链，保持宿主机零污染）；前端校验（`pnpm lint .`、`pnpm test`、`pnpm build`）在本地完成，Rust 后端（`desktop` / `server` / `cli` 的 `cargo test` 与 `cargo clippy -- -D warnings`）通过 GitHub Actions CI 自动验证。
+- **新增核心模块**：
+  - **对话与工作区回退**：
+    - 后端快照引擎：`src-tauri/src/acp/checkpoint.rs`（基于 `$CODEG_DATA_DIR/checkpoints/` 独立影子裸 Git 仓库，不污染目标项目 `.git`）
+    - 后端回退协调器：`src-tauri/src/acp/rollback.rs`（支持 Claude Code / Codex 原生 `_session/rewind`、OpenCode SQLite 截断、Grok JSONL 截断、Antigravity SQLite `steps` 截断、以及任意 Agent 的第 1 条消息归零回退与独立工作区回退）
+    - 数据库表与服务：`workspace_checkpoint`（迁移 `m20261130_000002_workspace_checkpoint`）、`db/entities/workspace_checkpoint.rs`、`db/service/workspace_checkpoint_service.rs`
+    - 命令与 HTTP 端点：`conversation_rollback_preview`、`conversation_rollback_execute`（同时注册 Tauri 命令与 Axum 路由）
+    - 前端 UI：消息旁回退按钮（`src/components/message/message-list-view.tsx`）与回退确认弹窗（`src/components/message/rollback-dialog.tsx`），支持「对话 + 工作区 / 仅对话 / 仅工作区」、变更文件预览及原消息回填输入框。
+  - **驾驭工程 GitHub Skill 扫描与导入**：
+    - 后端扫描与安装：`src-tauri/src/commands/github_skills.rs`、`src-tauri/src/web/handlers/github_skills.rs`（支持 `owner/repo` / HTTPS / SSH / tree URL，浅克隆或 Zipball 自动扫描 `SKILL.md`，支持安装到全局仓库并按需关联智能体，或安装到指定项目的 `.agents/skills` / 智能体专属目录）
+    - 前端 UI：`src/components/harness/skills/github-skill-import-dialog.tsx`，入口位于「驾驭工程 -> 技能 -> + 添加」下拉菜单中。
+  - **国际化约束**：所有新增前端文案必须同步写入 `src/i18n/messages/` 全部 10 种语言文件，确保 `src/i18n/messages.test.ts` 键集完全一致且符合 ICU 语法。

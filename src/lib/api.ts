@@ -521,6 +521,87 @@ export async function acpStopAsyncTask(
   return getTransport().call("acp_stop_async_task", { connectionId, taskId })
 }
 
+export type RollbackMode = "both" | "conversation" | "workspace"
+
+export type RollbackFileChangeKind = "restore" | "revert" | "delete"
+
+export interface RollbackFileChange {
+  path: string
+  kind: RollbackFileChangeKind
+}
+
+export interface RollbackPreviewParams {
+  conversationId: number
+  folderId: number
+  turnId: string
+  turnIndex: number
+  agentMessageId?: string | null
+  clientMessageId?: string | null
+  promptText?: string
+  connectionId?: string | null
+}
+
+export interface RollbackPreviewResponse {
+  canRollbackConversation: boolean
+  conversationReason?: string | null
+  canRollbackWorkspace: boolean
+  workspaceReason?: string | null
+  checkpointId?: number | null
+  checkpointCreatedAt?: string | null
+  files: RollbackFileChange[]
+  totalFiles: number
+  truncated: boolean
+}
+
+export interface RollbackExecuteParams extends RollbackPreviewParams {
+  mode: RollbackMode
+}
+
+export interface RollbackExecuteResponse {
+  conversationRolledBack: boolean
+  workspaceRolledBack: boolean
+  restoredFiles: number
+  deletedFiles: number
+  clearedSession: boolean
+  needsReconnect: boolean
+  backupTreeHash?: string | null
+}
+
+export async function conversationRollbackPreview(
+  params: RollbackPreviewParams
+): Promise<RollbackPreviewResponse> {
+  return getTransport().call("conversation_rollback_preview", {
+    conversationId: params.conversationId,
+    folderId: params.folderId,
+    turnId: params.turnId,
+    turnIndex: params.turnIndex,
+    agentMessageId: params.agentMessageId ?? null,
+    clientMessageId: params.clientMessageId ?? null,
+    promptText: params.promptText ?? "",
+    connectionId: params.connectionId ?? null,
+  })
+}
+
+export async function conversationRollbackExecute(
+  params: RollbackExecuteParams
+): Promise<RollbackExecuteResponse> {
+  return getTransport().call(
+    "conversation_rollback_execute",
+    {
+      conversationId: params.conversationId,
+      folderId: params.folderId,
+      turnId: params.turnId,
+      turnIndex: params.turnIndex,
+      agentMessageId: params.agentMessageId ?? null,
+      clientMessageId: params.clientMessageId ?? null,
+      promptText: params.promptText ?? "",
+      connectionId: params.connectionId ?? null,
+      mode: params.mode,
+    },
+    { timeoutMs: 120_000 }
+  )
+}
+
 export async function acpRespondPermission(
   connectionId: string,
   requestId: string,
@@ -1860,6 +1941,90 @@ export async function customImportSkill(params: {
     sourcePath: params.sourcePath,
     id: params.id ?? null,
   })
+}
+
+export interface DiscoveredGithubSkill {
+  relPath: string
+  suggestedId: string
+  name: string
+  description: string | null
+  fileCount: number
+  existsInGlobal: boolean
+}
+
+export interface GithubSkillsScanResponse {
+  scanId: string
+  displayRepo: string
+  resolvedBranch: string
+  subpath: string | null
+  skills: DiscoveredGithubSkill[]
+}
+
+export type GithubSkillInstallScope = "global" | "project"
+
+export interface GithubSkillInstallItem {
+  relPath: string
+  skillId: string
+}
+
+export interface GithubSkillsInstallParams {
+  scanId: string
+  items: GithubSkillInstallItem[]
+  scope: GithubSkillInstallScope
+  overwrite?: boolean
+  globalAgents?: AgentType[]
+  projectPath?: string | null
+  projectTargetDir?: string | null
+}
+
+export interface GithubSkillInstalledItem {
+  skillId: string
+  targetPath: string
+}
+
+export interface GithubSkillSkippedItem {
+  skillId: string
+  reason: string
+}
+
+export interface GithubSkillsInstallResponse {
+  installed: GithubSkillInstalledItem[]
+  skipped: GithubSkillSkippedItem[]
+  linkedAgents: AgentType[]
+}
+
+export async function githubSkillsScan(params: {
+  repo: string
+  subpath?: string | null
+  branch?: string | null
+}): Promise<GithubSkillsScanResponse> {
+  return getTransport().call(
+    "github_skills_scan",
+    {
+      repo: params.repo,
+      subpath: params.subpath ?? null,
+      branch: params.branch ?? null,
+    },
+    { timeoutMs: 120_000 }
+  )
+}
+
+export async function githubSkillsInstall(
+  params: GithubSkillsInstallParams
+): Promise<GithubSkillsInstallResponse> {
+  return getTransport().call(
+    "github_skills_install",
+    {
+      scanId: params.scanId,
+      items: params.items,
+      scope: params.scope,
+      overwrite: params.overwrite ?? false,
+      globalAgents: params.globalAgents ?? [],
+      projectPath: params.projectPath ?? null,
+      projectTargetDir: params.projectTargetDir ?? null,
+    },
+    { timeoutMs: 120_000 }
+  )
 }
 
 /**

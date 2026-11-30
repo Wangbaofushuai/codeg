@@ -3964,7 +3964,9 @@
         "jumpToPreviousUserMessage": "前のユーザーメッセージへ",
         "showMore": "もっと見る",
         "showLess": "折りたたむ",
-        "resizeWidth": "ドラッグでチャット幅を調整 · ダブルクリックで元に戻す"
+        "resizeWidth": "ドラッグでチャット幅を調整 · ダブルクリックで元に戻す",
+        "rollbackMessage": "Rollback to before this message",
+        "rollbackMessageBusy": "Wait for the current turn to finish before rolling back"
       },
       "liveTurnStats": {
         "elapsedHours": "{value}時間",
@@ -4484,6 +4486,38 @@
       "proposedPlan": {
         "title": "提案された計画",
         "planning": "計画中…"
+      },
+      "rollback": {
+        "title": "Rollback to before this message",
+        "description": "Restore conversation context and/or workspace files to the snapshot taken right before this message was sent.",
+        "targetMessage": "Target message",
+        "loadingPreview": "Inspecting checkpoint and workspace changes...",
+        "modeBoth": "Rollback conversation and workspace",
+        "modeBothDesc": "Truncate conversation history before this message and restore workspace files.",
+        "modeConversation": "Rollback conversation only",
+        "modeConversationDesc": "Truncate conversation history before this message without modifying workspace files.",
+        "modeWorkspace": "Rollback workspace only",
+        "modeWorkspaceDesc": "Restore workspace files to the pre-message snapshot while keeping conversation history.",
+        "affectedFilesTitle": "Workspace files to change ({count})",
+        "truncatedHint": "Showing first 200 files",
+        "noWorkspaceChanges": "Workspace already matches this checkpoint (no file changes).",
+        "fileRestore": "Restore",
+        "fileRevert": "Revert",
+        "fileDelete": "Delete",
+        "refillComposer": "Place original message text back into the input box",
+        "cancel": "Cancel",
+        "confirm": "Confirm rollback",
+        "rollingBack": "Rolling back...",
+        "busy": "Wait for the current turn to finish before rolling back.",
+        "successBoth": "Rolled back conversation and workspace ({count} file changes applied).",
+        "successConversation": "Rolled back conversation context.",
+        "successWorkspace": "Restored workspace files ({count} file changes applied).",
+        "failed": "Rollback failed: {error}",
+        "reasonNoCheckpoint": "No workspace checkpoint was recorded before this message.",
+        "reasonUnsupportedAgent": "This agent does not support rolling back mid-conversation turns (rolling back the first message or workspace only is still available).",
+        "reasonConnectionRequired": "Connect the session first to roll back this agent's conversation.",
+        "reasonMissingCursor": "This message is not synced with the agent transcript yet.",
+        "reasonNoSession": "No persisted agent session is linked to this conversation."
       }
     },
     "diffPreview": {
@@ -8896,7 +8930,9 @@
         "importTitle": "取り込むスキルフォルダーを選ぶ",
         "importFailed": "フォルダーを取り込めませんでした。",
         "harness": "SRN Harness で探す",
-        "harnessHint": "SRN Harness のスキルを見ます。"
+        "harnessHint": "SRN Harness のスキルを見ます。",
+        "importGithub": "Import from GitHub",
+        "importGithubHint": "Enter a GitHub repository URL to scan SKILL.md folders and choose global or project install."
       },
       "list": {
         "label": "Codeg が管理するスキル",
@@ -9359,6 +9395,49 @@
       },
       "settingsWindow": {
         "acknowledgementRequired": "この変更はスキルフォルダーを共有するほかのエージェントにも及びます。ワークスペースのハーネスエンジニアリングページ（ハーネスエンジニアリング › スキル または スキルパック）で行ってください。影響を受けるエージェントを示し、先に確認を求めます。"
+      },
+      "githubImport": {
+        "title": "Import skills from GitHub",
+        "description": "Scan a GitHub or Git repository for SKILL.md folders, then install selected skills globally or into a project.",
+        "repoLabel": "Repository",
+        "repoPlaceholder": "owner/repo, https://github.com/owner/repo, or git@github.com:owner/repo.git",
+        "subpathLabel": "Subpath (optional)",
+        "subpathPlaceholder": "e.g. skills",
+        "branchLabel": "Branch or tag (optional)",
+        "branchPlaceholder": "Default branch",
+        "scanButton": "Scan skills",
+        "scanning": "Scanning...",
+        "foundCount": "{count} skill(s) found",
+        "filterPlaceholder": "Filter skills...",
+        "selectAll": "Select all",
+        "deselectAll": "Deselect all",
+        "emptyScan": "No SKILL.md folders were found in this repository path.",
+        "existsInGlobalBadge": "In global store",
+        "fileCount": "{count} file(s)",
+        "destinationTitle": "Install destination",
+        "scopeGlobal": "Global (Codeg store)",
+        "scopeGlobalDesc": "Save to ~/.codeg/skills and optionally enable for global agents.",
+        "scopeProject": "Project directory",
+        "scopeProjectDesc": "Install directly into a project's skills folder.",
+        "globalAgentsHint": "Optionally enable immediately for global agents:",
+        "projectFolderLabel": "Project folder",
+        "projectFolderPlaceholder": "Select or enter a project path",
+        "browseCustomFolder": "Browse custom folder...",
+        "projectTargetLabel": "Target directory",
+        "targetShared": "Shared",
+        "targetOpenCode": "OpenCode",
+        "targetGrok": "Grok",
+        "targetClaude": "Claude Code",
+        "targetCodex": "Codex",
+        "targetGemini": "Gemini",
+        "targetCursor": "Cursor",
+        "overwriteExisting": "Overwrite existing skills with the same ID",
+        "cancel": "Cancel",
+        "installButton": "Install selected ({count})",
+        "installing": "Installing...",
+        "installSuccess": "Installed {count} skill(s).",
+        "installPartial": "Installed {installed} skill(s), skipped {skipped}.",
+        "installAllSkipped": "Skipped {count} skill(s): {reasons}"
       }
     },
     "packs": {
