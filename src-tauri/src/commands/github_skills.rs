@@ -439,7 +439,7 @@ fn extract_zip_strip_root(bytes: &[u8], dest: &Path) -> Result<(), String> {
         let mut entry = archive
             .by_index(i)
             .map_err(|e| format!("zip entry error: {e}"))?;
-        let Some(enclosed) = entry.enclosed_name().map(Path::to_path_buf) else {
+        let Some(enclosed) = entry.enclosed_name() else {
             continue;
         };
         // Strip the GitHub top-level `<owner>-<repo>-<sha>/` wrapper folder.

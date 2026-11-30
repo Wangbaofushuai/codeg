@@ -2301,7 +2301,7 @@ impl ConnectionManager {
                         .map(|c| c.folder_id),
                 };
                 let ws_path_opt = match launch_dir.as_deref() {
-                    Some(dir) if !dir.trim().is_empty() => Some(PathBuf::from(dir)),
+                    Some(dir) if !dir.as_os_str().is_empty() => Some(dir.to_path_buf()),
                     _ => match target_folder_id {
                         Some(fid) => crate::db::service::folder_service::get_folder_by_id(
                             &db.conn, fid,
@@ -2325,7 +2325,7 @@ impl ConnectionManager {
                             Ok((detail, _)) => detail
                                 .turns
                                 .iter()
-                                .filter(|t| t.role == crate::models::message::TurnRole::User)
+                                .filter(|t| matches!(t.role, crate::models::message::TurnRole::User))
                                 .count() as i32,
                             Err(_) => {
                                 crate::db::service::workspace_checkpoint_service::list_by_conversation(
@@ -3940,7 +3940,10 @@ impl ConnectionManager {
     /// selected) and wait for their child process trees to exit so on-disk
     /// session stores (SQLite / JSONL) can be safely truncated by rollback.
     pub async fn disconnect_conversation_and_wait(&self, conversation_id: i32) -> usize {
-        let candidates: Vec<(String, Arc<tokio::sync::RwLock<SessionState>>)> = {
+        let candidates: Vec<(
+            String,
+            Arc<tokio::sync::RwLock<crate::acp::session_state::SessionState>>,
+        )> = {
             let conns = self.connections.lock().await;
             conns
                 .iter()

@@ -40,7 +40,7 @@ use crate::db::service::{
 };
 use crate::db::AppDatabase;
 use crate::models::AgentType;
-use crate::parsers::agent_env::AgentEnv;
+use crate::parsers::AgentEnv;
 use crate::web::event_bridge::EventEmitter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,11 +112,6 @@ pub struct RollbackExecuteResponse {
     pub backup_tree_hash: Option<String>,
 }
 
-fn parse_agent_type(raw: &str) -> Result<AgentType, String> {
-    serde_json::from_value(Value::String(raw.to_string()))
-        .map_err(|e| format!("unknown agent type '{raw}': {e}"))
-}
-
 async fn check_conversation_rollback_support(
     agent_type: AgentType,
     external_id: Option<&str>,
@@ -162,7 +157,7 @@ pub async fn preview_rollback_core(
     let conv = conversation_service::get_by_id(&db.conn, req.conversation_id)
         .await
         .map_err(|e| e.to_string())?;
-    let agent_type = parse_agent_type(&conv.agent_type)?;
+    let agent_type = conv.agent_type;
 
     let (can_rollback_conversation, conversation_reason) = check_conversation_rollback_support(
         agent_type,
@@ -250,7 +245,7 @@ pub async fn execute_rollback_core(
     let conv = conversation_service::get_by_id(&db.conn, req.conversation_id)
         .await
         .map_err(|e| e.to_string())?;
-    let agent_type = parse_agent_type(&conv.agent_type)?;
+    let agent_type = conv.agent_type;
 
     let want_conv = matches!(req.mode, RollbackMode::Both | RollbackMode::Conversation);
     let want_ws = matches!(req.mode, RollbackMode::Both | RollbackMode::Workspace);
