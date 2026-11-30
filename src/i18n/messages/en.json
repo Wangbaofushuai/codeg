@@ -9407,13 +9407,13 @@
         "branchPlaceholder": "Default branch",
         "scanButton": "Scan skills",
         "scanning": "Scanning...",
-        "foundCount": "{count} skill(s) found",
+        "foundCount": "{count, number} skill(s) found",
         "filterPlaceholder": "Filter skills...",
         "selectAll": "Select all",
         "deselectAll": "Deselect all",
         "emptyScan": "No SKILL.md folders were found in this repository path.",
         "existsInGlobalBadge": "In global store",
-        "fileCount": "{count} file(s)",
+        "fileCount": "{count, number} file(s)",
         "destinationTitle": "Install destination",
         "scopeGlobal": "Global (Codeg store)",
         "scopeGlobalDesc": "Save to ~/.codeg/skills and optionally enable for global agents.",
@@ -9433,11 +9433,11 @@
         "targetCursor": "Cursor",
         "overwriteExisting": "Overwrite existing skills with the same ID",
         "cancel": "Cancel",
-        "installButton": "Install selected ({count})",
+        "installButton": "Install selected ({count, number})",
         "installing": "Installing...",
-        "installSuccess": "Installed {count} skill(s).",
+        "installSuccess": "Installed {count, number} skill(s).",
         "installPartial": "Installed {installed} skill(s), skipped {skipped}.",
-        "installAllSkipped": "Skipped {count} skill(s): {reasons}"
+        "installAllSkipped": "Skipped {count, number} skill(s): {reasons}"
       }
     },
     "packs": {

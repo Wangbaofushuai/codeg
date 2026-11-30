@@ -9407,13 +9407,13 @@
         "branchPlaceholder": "默认分支",
         "scanButton": "扫描技能",
         "scanning": "正在扫描...",
-        "foundCount": "共发现 {count} 个技能",
+        "foundCount": "共发现 {count, number} 个技能",
         "filterPlaceholder": "筛选技能...",
         "selectAll": "全选",
         "deselectAll": "取消全选",
         "emptyScan": "该仓库路径下未扫描到包含 SKILL.md 的目录。",
         "existsInGlobalBadge": "全局已存在",
-        "fileCount": "{count} 个文件",
+        "fileCount": "{count, number} 个文件",
         "destinationTitle": "安装位置",
         "scopeGlobal": "全局安装（Codeg 仓库）",
         "scopeGlobalDesc": "保存到 ~/.codeg/skills，并可立即为选定的全局智能体启用。",
@@ -9433,11 +9433,11 @@
         "targetCursor": "Cursor",
         "overwriteExisting": "覆盖同名已有技能",
         "cancel": "取消",
-        "installButton": "安装所选技能 ({count})",
+        "installButton": "安装所选技能 ({count, number})",
         "installing": "正在安装...",
-        "installSuccess": "已成功安装 {count} 个技能。",
+        "installSuccess": "已成功安装 {count, number} 个技能。",
         "installPartial": "已安装 {installed} 个技能，跳过 {skipped} 个。",
-        "installAllSkipped": "已跳过 {count} 个技能：{reasons}"
+        "installAllSkipped": "已跳过 {count, number} 个技能：{reasons}"
       }
     },
     "packs": {
