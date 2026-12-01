@@ -1912,7 +1912,7 @@ const ConversationTabView = memo(function ConversationTabView({
             await acpActions.disconnect(tabId)
             const nextSessionId = res.clearedSession
               ? undefined
-              : (sessionIdRef.current ?? undefined)
+              : (sessionIdRef.current ?? externalId ?? undefined)
             void acpActions.connect(
               tabId,
               selectedAgent,
@@ -1923,7 +1923,7 @@ const ConversationTabView = memo(function ConversationTabView({
           }
           refreshConversations()
           void refetchDetail(effectiveConversationId, {
-            preserveLive: true,
+            preserveLive: false,
             dropLiveTurnIds: staleLiveTurnIds,
           })
         }
@@ -1962,6 +1962,7 @@ const ConversationTabView = memo(function ConversationTabView({
       conn.connectionId,
       dbConversationId,
       effectiveConversationId,
+      externalId,
       folderId,
       refetchDetail,
       refreshConversations,
@@ -2728,11 +2729,15 @@ const ConversationTabView = memo(function ConversationTabView({
               ? handleEditUserTurn
               : undefined
           }
+          // Note: Do NOT gate on `!conn.isViewer`. In Web mode (and multi-window
+          // desktop), refreshing the page re-attaches to the already-live backend
+          // connection as a co-controlling viewer (`isViewer: true`), which can
+          // still send prompts and roll back. Read-only viewers (`LiveTranscriptView`)
+          // simply omit `onRollbackUserTurn`.
           onRollbackUserTurn={
             hasPersistedConversation &&
             dbConversationId != null &&
-            folderId != null &&
-            !conn.isViewer
+            folderId != null
               ? handleRollbackUserTurn
               : undefined
           }

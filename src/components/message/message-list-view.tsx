@@ -2139,6 +2139,10 @@ export function MessageListView({
 
   const userTurnIndexById = useMemo(() => {
     if (!onRollbackUserTurn) return null
+    // Guard against mis-indexing paged conversations whose head turns are not
+    // yet loaded: counting from 0 inside a tail window would map a mid-thread
+    // message to turn 0 and trigger a full-session clear.
+    if (isWindowedDetail(detail) && detail.turns_offset > 0) return null
     const map = new Map<string, number>()
     let idx = 0
     for (const entry of timelineTurns) {
@@ -2148,7 +2152,7 @@ export function MessageListView({
       }
     }
     return map
-  }, [onRollbackUserTurn, timelineTurns])
+  }, [onRollbackUserTurn, detail, timelineTurns])
 
   const renderThreadItem = useCallback(
     (item: ThreadRenderItem) => {
