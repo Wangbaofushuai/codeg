@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
+import { toErrorMessage } from "@/lib/app-error"
 import {
   conversationRollbackPreview,
   type RollbackFileChange,
@@ -153,7 +154,7 @@ export function RollbackDialog({
         setPreviewState({
           key: requestKey,
           preview: null,
-          error: err instanceof Error ? err.message : String(err),
+          error: toErrorMessage(err),
         })
       })
 

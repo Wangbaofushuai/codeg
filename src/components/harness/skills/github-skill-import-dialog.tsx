@@ -41,6 +41,7 @@ import {
 import type { SkillsModel } from "@/lib/skills/model"
 import type { AgentType } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { toErrorMessage } from "@/lib/app-error"
 import { useAppWorkspaceStore } from "@/stores/app-workspace-store"
 
 import { McpDialogFrame } from "../mcp/mcp-dialog-frame"
@@ -145,7 +146,7 @@ export function GithubSkillImportDialogView({
     } catch (err) {
       setScanResult(null)
       setSelectedPaths(new Set())
-      setScanError(err instanceof Error ? err.message : String(err))
+      setScanError(toErrorMessage(err))
     } finally {
       setScanning(false)
     }
@@ -234,7 +235,7 @@ export function GithubSkillImportDialogView({
         )
       }
     } catch (err) {
-      setInstallError(err instanceof Error ? err.message : String(err))
+      setInstallError(toErrorMessage(err))
     } finally {
       setInstalling(false)
     }

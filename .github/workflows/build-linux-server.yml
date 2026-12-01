@@ -2,6 +2,11 @@ name: Build Linux Server
 
 on:
   workflow_dispatch:
+    inputs:
+      frontend_only:
+        description: "Only build static frontend web/ bundle (fast)"
+        type: boolean
+        default: false
 
 env:
   RUST_BACKTRACE: short
@@ -40,21 +45,25 @@ jobs:
           pnpm build
 
       - name: Install Rust stable
+        if: ${{ !inputs.frontend_only }}
         uses: dtolnay/rust-toolchain@stable
 
       - name: Rust cache
+        if: ${{ !inputs.frontend_only }}
         uses: swatinem/rust-cache@v2
         with:
           workspaces: "./src-tauri -> target"
           shared-key: build-linux-server-release
 
       - name: Build codeg-server and codeg-mcp (release)
+        if: ${{ !inputs.frontend_only }}
         working-directory: src-tauri
         run: |
           cargo build --release --bin codeg-server --no-default-features --features server-bin
           cargo build --release --bin codeg-mcp --no-default-features --features mcp-bin
 
       - name: Package linux-x64 bundle
+        if: ${{ !inputs.frontend_only }}
         run: |
           mkdir -p dist-preview
           cp src-tauri/target/release/codeg-server dist-preview/codeg-server
@@ -64,9 +73,24 @@ jobs:
           tar -czf codeg-server-linux-x64.tar.gz -C dist-preview .
           ls -lh codeg-server-linux-x64.tar.gz
 
+      - name: Package frontend-only bundle
+        if: ${{ inputs.frontend_only }}
+        run: |
+          tar -czf codeg-web-static.tar.gz -C out .
+          ls -lh codeg-web-static.tar.gz
+
       - name: Upload linux-x64 bundle artifact
+        if: ${{ !inputs.frontend_only }}
         uses: actions/upload-artifact@v4
         with:
           name: codeg-server-linux-x64
           path: codeg-server-linux-x64.tar.gz
+          retention-days: 7
+
+      - name: Upload frontend-only artifact
+        if: ${{ inputs.frontend_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeg-web-static
+          path: codeg-web-static.tar.gz
           retention-days: 7

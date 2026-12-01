@@ -52,6 +52,7 @@ import {
 import { computeRects, leafIds } from "@/lib/tab-group-layout"
 import { useTaskContext } from "@/contexts/task-context"
 import { cn, copyTextToClipboard, randomUUID } from "@/lib/utils"
+import { toErrorMessage } from "@/lib/app-error"
 import { buildQuotedMarkdown } from "@/lib/message-quote"
 import { useConnectionLifecycle } from "@/hooks/use-connection-lifecycle"
 import { useMessageQueue, type QueuedMessage } from "@/hooks/use-message-queue"
@@ -1881,11 +1882,8 @@ const ConversationTabView = memo(function ConversationTabView({
       mode: RollbackMode
       refillComposer: boolean
     }) => {
-      if (
-        !rollbackTarget ||
-        effectiveConversationId == null ||
-        folderId == null
-      ) {
+      const realConvId = dbConvIdRef.current ?? dbConversationId
+      if (!rollbackTarget || realConvId == null || folderId == null) {
         return
       }
       setRollbackExecuting(true)
@@ -1895,7 +1893,7 @@ const ConversationTabView = memo(function ConversationTabView({
       const staleLiveTurnIds = (preSession?.localTurns ?? []).map((x) => x.id)
       try {
         const res = await conversationRollbackExecute({
-          conversationId: effectiveConversationId,
+          conversationId: realConvId,
           folderId,
           turnId: rollbackTarget.turnId,
           turnIndex: rollbackTarget.turnIndex,
@@ -1921,7 +1919,7 @@ const ConversationTabView = memo(function ConversationTabView({
               selectedAgent,
               workingDirForConnection ?? undefined,
               nextSessionId,
-              effectiveConversationId
+              realConvId
             )
           }
           refreshConversations()
@@ -1953,7 +1951,7 @@ const ConversationTabView = memo(function ConversationTabView({
           level: "error",
           key: `rollback-failed:${tabId}`,
           title: tRollback("failed", {
-            error: err instanceof Error ? err.message : String(err),
+            error: toErrorMessage(err),
           }),
         })
       } finally {
@@ -1963,6 +1961,7 @@ const ConversationTabView = memo(function ConversationTabView({
     [
       acpActions,
       conn.connectionId,
+      dbConversationId,
       effectiveConversationId,
       folderId,
       refetchDetail,
@@ -2732,7 +2731,7 @@ const ConversationTabView = memo(function ConversationTabView({
           }
           onRollbackUserTurn={
             hasPersistedConversation &&
-            effectiveConversationId != null &&
+            dbConversationId != null &&
             folderId != null &&
             !conn.isViewer
               ? handleRollbackUserTurn
@@ -3107,7 +3106,7 @@ const ConversationTabView = memo(function ConversationTabView({
         onOpenChange={(open) => {
           if (!open) setRollbackTarget(null)
         }}
-        conversationId={effectiveConversationId}
+        conversationId={dbConversationId}
         folderId={folderId}
         connectionId={conn.connectionId}
         target={rollbackTarget}
