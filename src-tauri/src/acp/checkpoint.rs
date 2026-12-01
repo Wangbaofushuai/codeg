@@ -23,9 +23,10 @@ const MAX_PREVIEW_FILES: usize = 200;
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Safety exclusions written to `<shadow>/info/exclude` so non-Git workspaces do
-/// not hash multi-gigabyte dependency or build artifact trees. Workspaces that
-/// already have a `.gitignore` have their own ignore rules honored by Git as
-/// well.
+/// not hash multi-gigabyte dependency/build trees and so rollback never touches
+/// external Harness/agent resources (skills, plugins, MCP configs). Workspaces
+/// that already have a `.gitignore` have their own ignore rules honored by Git
+/// as well.
 const SHADOW_INFO_EXCLUDE: &str = "\
 .git/
 node_modules/
@@ -33,7 +34,113 @@ target/
 .next/
 .venv/
 __pycache__/
+.agents/
+.agent/
+.opencode/
+.grok/
+.claude/
+.codex/
+.gemini/
+.cursor/
+.cline/
+.clinerules/
+.codebuddy/
+.kimi-code/
+.pi/
+.dsh/
+.qoder/
+.kiro/
+.trae/
+.commandcode/
+.zcode/
+.codeg/
+.hermes/
+.openclaw/
+.mcp.json
+/mcp.json
+/opencode.json
+/opencode.jsonc
+/cline_mcp_settings.json
+/.cursorrules
 ";
+
+/// Dot-prefixed directories belonging to agent harnesses, project-scoped skills,
+/// plugins, or agent configuration. Workspace rollback must never create,
+/// modify, or delete files inside these directories.
+const PROTECTED_AGENT_DIRS: &[&str] = &[
+    ".agents",
+    ".agent",
+    ".opencode",
+    ".grok",
+    ".claude",
+    ".codex",
+    ".gemini",
+    ".cursor",
+    ".cline",
+    ".clinerules",
+    ".codebuddy",
+    ".kimi-code",
+    ".pi",
+    ".dsh",
+    ".qoder",
+    ".kiro",
+    ".trae",
+    ".commandcode",
+    ".zcode",
+    ".codeg",
+    ".hermes",
+    ".openclaw",
+];
+
+/// Workspace-root configuration files owned by external MCP / Harness setups.
+/// Project source files and documentation (e.g. `AGENTS.md`, `CLAUDE.md`,
+/// `index.html`, `src/**`) are intentionally NOT protected and remain rolled
+/// back with the workspace.
+const PROTECTED_ROOT_CONFIG_FILES: &[&str] = &[
+    ".mcp.json",
+    "mcp.json",
+    "opencode.json",
+    "opencode.jsonc",
+    "cline_mcp_settings.json",
+    ".cursorrules",
+];
+
+/// Returns `true` if `rel_path` belongs to an external Harness/agent resource
+/// (project skills, plugins, MCP configuration, or agent dot-directories) that
+/// must be preserved across workspace rollbacks.
+pub fn is_protected_agent_resource_path(rel_path: &str) -> bool {
+    let normalized = rel_path
+        .replace('\\', "/")
+        .trim_start_matches("./")
+        .trim_start_matches('/')
+        .to_string();
+    if normalized.is_empty() {
+        return false;
+    }
+    if PROTECTED_ROOT_CONFIG_FILES.contains(&normalized.as_str()) {
+        return true;
+    }
+    let segments: Vec<&str> = normalized.split('/').filter(|s| !s.is_empty()).collect();
+    if segments.last().copied() == Some(".mcp.json") {
+        return true;
+    }
+    // Check directory segments (and exact segment matches for any nested agent harness dir).
+    segments
+        .iter()
+        .any(|seg| PROTECTED_AGENT_DIRS.contains(seg))
+}
+
+fn sync_shadow_exclude(shadow_dir: &Path) {
+    let info_dir = shadow_dir.join("info");
+    let exclude_path = info_dir.join("exclude");
+    let needs_write = std::fs::read_to_string(&exclude_path)
+        .map(|existing| existing != SHADOW_INFO_EXCLUDE)
+        .unwrap_or(true);
+    if needs_write {
+        let _ = std::fs::create_dir_all(&info_dir);
+        let _ = std::fs::write(&exclude_path, SHADOW_INFO_EXCLUDE);
+    }
+}
 
 static FOLDER_LOCKS: LazyLock<Mutex<HashMap<i32, Arc<tokio::sync::Mutex<()>>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -196,12 +303,7 @@ async fn ensure_shadow_repo(shadow_dir: &Path) -> Result<(), String> {
         let _ = run_git(shadow_dir, None, None, &["config", "gc.auto", "0"], None).await;
     }
 
-    let info_dir = shadow_dir.join("info");
-    let exclude_path = info_dir.join("exclude");
-    if !exclude_path.exists() {
-        let _ = std::fs::create_dir_all(&info_dir);
-        let _ = std::fs::write(&exclude_path, SHADOW_INFO_EXCLUDE);
-    }
+    sync_shadow_exclude(shadow_dir);
     Ok(())
 }
 
@@ -356,6 +458,7 @@ pub async fn preview_workspace_rollback_in(
     if !shadow_dir.join("HEAD").exists() {
         return Err("workspace checkpoint repository not found".to_string());
     }
+    sync_shadow_exclude(&shadow_dir);
 
     let current_tree = write_current_tree(&shadow_dir, workspace_path).await?;
     let diff_raw = run_git(
@@ -376,6 +479,7 @@ pub async fn preview_workspace_rollback_in(
     .await?;
 
     let mut all = parse_diff_tree_name_status_z(&diff_raw);
+    all.retain(|c| !is_protected_agent_resource_path(&c.path));
     let total_files = all.len();
     let truncated = total_files > MAX_PREVIEW_FILES;
     if truncated {
@@ -423,6 +527,7 @@ pub async fn restore_workspace_snapshot_in(
     if !shadow_dir.join("HEAD").exists() {
         return Err("workspace checkpoint repository not found".to_string());
     }
+    sync_shadow_exclude(&shadow_dir);
 
     // 1. Capture safety backup of current state before mutating any file.
     let backup_tree_hash = write_current_tree(&shadow_dir, workspace_path).await?;
@@ -444,7 +549,8 @@ pub async fn restore_workspace_snapshot_in(
         None,
     )
     .await?;
-    let changes = parse_diff_tree_name_status_z(&diff_raw);
+    let mut changes = parse_diff_tree_name_status_z(&diff_raw);
+    changes.retain(|c| !is_protected_agent_resource_path(&c.path));
     if changes.is_empty() {
         return Ok(WorkspaceRestoreResult {
             restored_files: 0,
@@ -594,5 +700,95 @@ mod tests {
         assert!(resolve_safe_workspace_path(ws, ".git/config").is_err());
         assert!(resolve_safe_workspace_path(ws, "/etc/passwd").is_err());
         assert!(resolve_safe_workspace_path(ws, "src/lib.rs").is_ok());
+    }
+
+    #[test]
+    fn protected_agent_resource_paths_exclude_harness_but_keep_workspace_files() {
+        assert!(is_protected_agent_resource_path(
+            ".agents/skills/metis-reverse/SKILL.md"
+        ));
+        assert!(is_protected_agent_resource_path(
+            ".opencode/plugins/custom.js"
+        ));
+        assert!(is_protected_agent_resource_path(".claude/settings.json"));
+        assert!(is_protected_agent_resource_path(".mcp.json"));
+        assert!(is_protected_agent_resource_path("packages/app/.mcp.json"));
+        assert!(is_protected_agent_resource_path("opencode.json"));
+        assert!(is_protected_agent_resource_path("mcp.json"));
+
+        assert!(!is_protected_agent_resource_path("AGENTS.md"));
+        assert!(!is_protected_agent_resource_path("CLAUDE.md"));
+        assert!(!is_protected_agent_resource_path("index.html"));
+        assert!(!is_protected_agent_resource_path("src/index.ts"));
+        assert!(!is_protected_agent_resource_path("tests/fixtures/mcp.json"));
+    }
+
+    #[tokio::test]
+    async fn rollback_preserves_external_agent_resources_while_reverting_workspace_files() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let checkpoints = tmp.path().join("checkpoints");
+        let ws = tmp.path().join("workspace");
+        std::fs::create_dir_all(ws.join("src")).expect("mkdir");
+        std::fs::write(ws.join("src/app.ts"), "export const v = 1;\n").unwrap();
+
+        let tree_v1 = capture_workspace_snapshot_in(&checkpoints, 77, &ws)
+            .await
+            .expect("capture v1");
+
+        // Workspace edits (should be rolled back)
+        std::fs::write(ws.join("src/app.ts"), "export const v = 2;\n").unwrap();
+        std::fs::write(ws.join("index.html"), "<h1>hello</h1>\n").unwrap();
+        std::fs::write(ws.join("AGENTS.md"), "# rules\n").unwrap();
+
+        // External Harness resources added after checkpoint (must NOT be rolled back)
+        std::fs::create_dir_all(ws.join(".agents/skills/metis-reverse")).unwrap();
+        std::fs::write(
+            ws.join(".agents/skills/metis-reverse/SKILL.md"),
+            "---\nname: metis-reverse\n---\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(ws.join(".opencode/plugins")).unwrap();
+        std::fs::write(ws.join(".opencode/plugins/p.js"), "export default {};\n").unwrap();
+        std::fs::write(ws.join(".mcp.json"), r#"{"mcpServers":{}}"#).unwrap();
+
+        let preview = preview_workspace_rollback_in(&checkpoints, 77, &ws, &tree_v1)
+            .await
+            .expect("preview");
+        assert_eq!(preview.total_files, 3);
+        assert!(preview
+            .files
+            .iter()
+            .all(|f| !is_protected_agent_resource_path(&f.path)));
+        assert!(preview.files.contains(&RollbackFileChange {
+            path: "src/app.ts".to_string(),
+            kind: RollbackFileChangeKind::Revert,
+        }));
+        assert!(preview.files.contains(&RollbackFileChange {
+            path: "index.html".to_string(),
+            kind: RollbackFileChangeKind::Delete,
+        }));
+        assert!(preview.files.contains(&RollbackFileChange {
+            path: "AGENTS.md".to_string(),
+            kind: RollbackFileChangeKind::Delete,
+        }));
+
+        let result = restore_workspace_snapshot_in(&checkpoints, 77, &ws, &tree_v1)
+            .await
+            .expect("restore");
+        assert_eq!(result.restored_files, 1);
+        assert_eq!(result.deleted_files, 2);
+
+        // Workspace files reverted/deleted
+        assert_eq!(
+            std::fs::read_to_string(ws.join("src/app.ts")).unwrap(),
+            "export const v = 1;\n"
+        );
+        assert!(!ws.join("index.html").exists());
+        assert!(!ws.join("AGENTS.md").exists());
+
+        // External Harness resources preserved untouched
+        assert!(ws.join(".agents/skills/metis-reverse/SKILL.md").exists());
+        assert!(ws.join(".opencode/plugins/p.js").exists());
+        assert!(ws.join(".mcp.json").exists());
     }
 }
