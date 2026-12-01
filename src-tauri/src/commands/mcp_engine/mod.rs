@@ -65,10 +65,6 @@ pub use project::{
     mcp_project_upsert_core, ProjectMcpListResult, ProjectMcpServer, ProjectMcpServerInput,
     ProjectMcpUpsertResult,
 };
-#[cfg(feature = "tauri-runtime")]
-pub use project::{
-    mcp_project_list, mcp_project_remove, mcp_project_set_enabled, mcp_project_upsert,
-};
 
 /// `lock_busy` → `errors.lockBusy`: the key the page finds the message
 /// under, the way the older MCP errors name theirs.

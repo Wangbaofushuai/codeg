@@ -578,10 +578,8 @@ pub async fn mcp_project_upsert_core(
                 .map(|obj| {
                     if let Some(d) = obj.get("disabled").and_then(Value::as_bool) {
                         !d
-                    } else if let Some(e) = obj.get("enabled").and_then(Value::as_bool) {
-                        e
                     } else {
-                        true
+                        obj.get("enabled").and_then(Value::as_bool).unwrap_or(true)
                     }
                 })
                 .unwrap_or(true);

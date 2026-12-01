@@ -277,13 +277,16 @@ export function reloadProjectMcp(
     })
     return { request, done: Promise.resolve() }
   }
-  slots.set(MCP_PROJECT_LIST, (prev) => ({
-    ...prev,
-    phase: "loading",
-    path: trimmed,
-    error: null,
-    request,
-  }))
+  slots.set(
+    MCP_PROJECT_LIST,
+    (prev): McpProjectListState => ({
+      ...prev,
+      phase: "loading",
+      path: trimmed,
+      error: null,
+      request,
+    })
+  )
   const current = () => slots.get(MCP_PROJECT_LIST).request === request
   const done = (async () => {
     try {
@@ -298,12 +301,15 @@ export function reloadProjectMcp(
       })
     } catch (error) {
       if (!current()) return
-      slots.set(MCP_PROJECT_LIST, (prev) => ({
-        ...prev,
-        phase: "error",
-        path: trimmed,
-        error: toErrorMessage(error),
-      }))
+      slots.set(
+        MCP_PROJECT_LIST,
+        (prev): McpProjectListState => ({
+          ...prev,
+          phase: "error",
+          path: trimmed,
+          error: toErrorMessage(error),
+        })
+      )
     }
   })()
   return { request, done }

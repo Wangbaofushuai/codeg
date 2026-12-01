@@ -203,7 +203,7 @@ export function McpProjectView() {
         })
         setListState((prev) => ({
           ...prev,
-          phase: "ready",
+          phase: "ready" as const,
           path: trimmedPath,
           result,
           error: null,
@@ -228,7 +228,7 @@ export function McpProjectView() {
         })
         setListState((prev) => ({
           ...prev,
-          phase: "ready",
+          phase: "ready" as const,
           path: trimmedPath,
           result,
           error: null,
