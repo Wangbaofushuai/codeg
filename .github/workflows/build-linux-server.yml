@@ -1,0 +1,72 @@
+name: Build Linux Server
+
+on:
+  workflow_dispatch:
+
+env:
+  RUST_BACKTRACE: short
+
+jobs:
+  build-linux-server:
+    name: Build codeg-server (linux-x64)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enlarge swap on the Linux runner
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo swapoff -a
+          sudo rm -f /mnt/swapfile /swapfile
+          sudo fallocate -l 16G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - name: Install frontend dependencies and build static export
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          shared-key: build-linux-server-release
+
+      - name: Build codeg-server and codeg-mcp (release)
+        working-directory: src-tauri
+        run: |
+          cargo build --release --bin codeg-server --no-default-features --features server-bin
+          cargo build --release --bin codeg-mcp --no-default-features --features mcp-bin
+
+      - name: Package linux-x64 bundle
+        run: |
+          mkdir -p dist-preview
+          cp src-tauri/target/release/codeg-server dist-preview/codeg-server
+          cp src-tauri/target/release/codeg-mcp dist-preview/codeg-mcp
+          chmod +x dist-preview/codeg-server dist-preview/codeg-mcp
+          cp -r out dist-preview/web
+          tar -czf codeg-server-linux-x64.tar.gz -C dist-preview .
+          ls -lh codeg-server-linux-x64.tar.gz
+
+      - name: Upload linux-x64 bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeg-server-linux-x64
+          path: codeg-server-linux-x64.tar.gz
+          retention-days: 7
