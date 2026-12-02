@@ -7,6 +7,17 @@ on:
         description: "Only build static frontend web/ bundle (fast)"
         type: boolean
         default: false
+      publish_release:
+        description: "Sign bundle and publish GitHub Release with latest.json"
+        type: boolean
+        default: true
+      release_notes:
+        description: "Optional custom release notes for latest.json and GitHub Release"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
 
 env:
   RUST_BACKTRACE: short
@@ -65,13 +76,81 @@ jobs:
       - name: Package linux-x64 bundle
         if: ${{ !inputs.frontend_only }}
         run: |
-          mkdir -p dist-preview
-          cp src-tauri/target/release/codeg-server dist-preview/codeg-server
-          cp src-tauri/target/release/codeg-mcp dist-preview/codeg-mcp
-          chmod +x dist-preview/codeg-server dist-preview/codeg-mcp
-          cp -r out dist-preview/web
-          tar -czf codeg-server-linux-x64.tar.gz -C dist-preview .
-          ls -lh codeg-server-linux-x64.tar.gz
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist/codeg-server-linux-x64
+          cp src-tauri/target/release/codeg-server dist/codeg-server-linux-x64/codeg-server
+          cp src-tauri/target/release/codeg-mcp dist/codeg-server-linux-x64/codeg-mcp
+          chmod +x dist/codeg-server-linux-x64/codeg-server dist/codeg-server-linux-x64/codeg-mcp
+          cp -r out dist/codeg-server-linux-x64/web
+          dist/codeg-server-linux-x64/codeg-mcp --help | grep -F 'codeg-mcp --parent-connection-id'
+          (cd dist && tar -czf codeg-server-linux-x64.tar.gz codeg-server-linux-x64)
+          (cd dist && sha256sum codeg-server-linux-x64.tar.gz > codeg-server-linux-x64.tar.gz.sha256)
+          ls -lh dist/codeg-server-linux-x64.tar.gz
+
+      - name: Sign bundle and build latest.json
+        if: ${{ !inputs.frontend_only && inputs.publish_release }}
+        id: sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          CUSTOM_NOTES: ${{ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          TAURI_VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "$VERSION" != "$TAURI_VERSION" ]; then
+            echo "Version mismatch: package.json=$VERSION vs tauri.conf.json=$TAURI_VERSION" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          pnpm tauri signer sign --app-version "$VERSION" dist/codeg-server-linux-x64.tar.gz
+          test -f dist/codeg-server-linux-x64.tar.gz.sig
+
+          VERSION="$VERSION" node - <<'NODE'
+          const fs = require("node:fs");
+          const version = process.env.VERSION;
+          const customNotes = (process.env.CUSTOM_NOTES || "").trim();
+          const notes =
+            customNotes ||
+            [
+              `# Codeg Fork v${version}`,
+              "",
+              `Synced with upstream Codeg v${version} plus personal fork extensions:`,
+              "- Per-message conversation & workspace rollback (with Harness external resource protection)",
+              "- Harness -> Skills -> Import from GitHub (global or project-scoped)",
+              "- Harness -> MCP global & project-scoped (.mcp.json) management with automatic ACP injection",
+            ].join("\n");
+          const manifest = {
+            version,
+            notes,
+            pub_date: new Date().toISOString(),
+            platforms: {},
+          };
+          fs.writeFileSync("dist/latest.json", JSON.stringify(manifest, null, 2) + "\n");
+          fs.writeFileSync("dist/release-notes.md", notes + "\n");
+          NODE
+          cat dist/latest.json
+
+      - name: Publish signed GitHub Release
+        if: ${{ !inputs.frontend_only && inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="v${{ steps.sign.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file dist/release-notes.md --latest
+          else
+            gh release create "$TAG" --target "${{ github.sha }}" --title "$TAG" --notes-file dist/release-notes.md --latest
+          fi
+          gh release upload "$TAG" \
+            dist/codeg-server-linux-x64.tar.gz \
+            dist/codeg-server-linux-x64.tar.gz.sig \
+            dist/codeg-server-linux-x64.tar.gz.sha256 \
+            dist/latest.json \
+            --clobber
 
       - name: Package frontend-only bundle
         if: ${{ inputs.frontend_only }}
@@ -84,7 +163,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: codeg-server-linux-x64
-          path: codeg-server-linux-x64.tar.gz
+          path: dist/codeg-server-linux-x64.tar.gz
           retention-days: 7
 
       - name: Upload frontend-only artifact

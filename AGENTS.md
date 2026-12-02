@@ -124,7 +124,7 @@ INSTA_UPDATE=auto cargo test --features test-utils     # 自动写新 .snap
 
 ## 二开扩展与仓库约定（Fork: `Wangbaofushuai/codeg`）
 
-- **上游同步与更新源**：`origin` 指向个人 Fork（`Wangbaofushuai/codeg`），`upstream` 指向原仓库（`spacering-net/codeg`）。严禁在 `.git/config`、文档或代码中保存明文凭据/Token。Fork `main` 中的应用内更新源（`src-tauri/src/update/version.rs`、`src-tauri/tauri.conf.json`、`status-bar-update.tsx`、`system-network-settings.tsx`）已改指向 `Wangbaofushuai/codeg` Releases，防止误点应用内升级被上游官方包覆盖二开功能（提交给上游的独立 PR 分支不带该改动）。
+- **上游同步与更新源**：`origin` 指向个人 Fork（`Wangbaofushuai/codeg`），`upstream` 指向原仓库（`spacering-net/codeg`）。严禁在 `.git/config`、文档或代码中保存明文凭据/Token。Fork `main` 中的应用内更新源（`src-tauri/src/update/version.rs`、`src-tauri/tauri.conf.json`、`status-bar-update.tsx`、`system-network-settings.tsx`）已改指向 `Wangbaofushuai/codeg` Releases，并嵌入个人 Fork 专属 minisign 公钥（`src-tauri/src/update/verify.rs`、`src-tauri/tauri.conf.json`，对应签名私钥仅加密托管于 GitHub Actions Secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）；运行 `.github/workflows/build-linux-server.yml` 时会自动签名并发布含 `latest.json` 与 `.sig` 的 GitHub Release，完整支持个人 Fork 应用内检查更新与一键自更新（提交给上游的独立 PR 分支不带这些 Fork 专属改动）。
 - **构建与验证策略**：本地运行环境为 Linux（Node.js 24 + pnpm，无本地 Rust 工具链，保持宿主机零污染）；本地执行定向 ESLint 与 Vitest 校验，完整前端构建（`pnpm build`）、Rust 后端（`desktop` / `server` / `cli` 的 `cargo test` 与 `cargo clippy -- -D warnings`）以及 Linux 服务端发包（`Build Linux Server`）统一通过 GitHub Actions 云端执行。
 - **新增核心模块**：
   - **对话与工作区回退**：
