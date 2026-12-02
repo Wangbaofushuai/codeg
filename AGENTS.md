@@ -124,8 +124,8 @@ INSTA_UPDATE=auto cargo test --features test-utils     # 自动写新 .snap
 
 ## 二开扩展与仓库约定（Fork: `Wangbaofushuai/codeg`）
 
-- **上游同步**：`origin` 指向个人 Fork（`Wangbaofushuai/codeg`），`upstream` 指向原仓库（`spacering-net/codeg`）。严禁在 `.git/config`、文档或代码中保存明文凭据/Token。
-- **构建与验证策略**：本地运行环境为 Linux（Node.js 24 + pnpm，无本地 Rust 工具链，保持宿主机零污染）；前端校验（`pnpm lint .`、`pnpm test`、`pnpm build`）在本地完成，Rust 后端（`desktop` / `server` / `cli` 的 `cargo test` 与 `cargo clippy -- -D warnings`）通过 GitHub Actions CI 自动验证。
+- **上游同步与更新源**：`origin` 指向个人 Fork（`Wangbaofushuai/codeg`），`upstream` 指向原仓库（`spacering-net/codeg`）。严禁在 `.git/config`、文档或代码中保存明文凭据/Token。Fork `main` 中的应用内更新源（`src-tauri/src/update/version.rs`、`src-tauri/tauri.conf.json`、`status-bar-update.tsx`、`system-network-settings.tsx`）已改指向 `Wangbaofushuai/codeg` Releases，防止误点应用内升级被上游官方包覆盖二开功能（提交给上游的独立 PR 分支不带该改动）。
+- **构建与验证策略**：本地运行环境为 Linux（Node.js 24 + pnpm，无本地 Rust 工具链，保持宿主机零污染）；本地执行定向 ESLint 与 Vitest 校验，完整前端构建（`pnpm build`）、Rust 后端（`desktop` / `server` / `cli` 的 `cargo test` 与 `cargo clippy -- -D warnings`）以及 Linux 服务端发包（`Build Linux Server`）统一通过 GitHub Actions 云端执行。
 - **新增核心模块**：
   - **对话与工作区回退**：
     - 后端快照引擎：`src-tauri/src/acp/checkpoint.rs`（基于 `$CODEG_DATA_DIR/checkpoints/` 独立影子裸 Git 仓库，不污染目标项目 `.git`；同时自动排除并过滤所有智能体外部资源目录如 `.agents/`、`.opencode/`、`.claude/`、`.grok/`、`.gemini/` 等以及 `.mcp.json`、`opencode.json` 等外部配置文件，确保回退只还原业务代码、资源与项目文档，绝不误删用户配置的 Skill / 插件 / MCP）
@@ -138,6 +138,6 @@ INSTA_UPDATE=auto cargo test --features test-utils     # 自动写新 .snap
     - 前端 UI：`src/components/harness/skills/github-skill-import-dialog.tsx`，入口位于「驾驭工程 -> 技能 -> + 添加」下拉菜单中。
   - **驾驭工程 MCP 全局 / 项目内部管理与自动注入**：
     - 后端项目级存储与 CRUD：`src-tauri/src/commands/mcp_engine/project.rs`（读写 `<project>/.mcp.json` 标准 `{ "mcpServers": { ... } }` 格式，支持 `disabled` 开关且保留未知字段；通过 `mcp_project_list`、`mcp_project_upsert`、`mcp_project_set_enabled`、`mcp_project_remove` 同时暴露 Tauri 命令与 Axum HTTP 路由）
-    - ACP 会话自动注入：`src-tauri/src/acp/connection.rs`（`merge_project_mcp_servers` 在会话启动时自动读取 `<cwd>/.mcp.json` 中已启用且智能体支持该传输协议的服务并合并进 ACP `mcpServers`，覆盖同名全局配置，覆盖 Antigravity、Grok、OpenCode、Codex、Claude Code、Gemini 等全部支持 ACP wire MCP 的智能体）
+    - ACP 会话自动注入：`src-tauri/src/acp/connection.rs`（`merge_project_mcp_servers` 在会话启动时自动读取 `<cwd>/.mcp.json` 中已启用且智能体支持该传输协议的服务并合并进 ACP `mcpServers`，覆盖同名全局配置，覆盖 Antigravity、Grok、OpenCode、Codex、Claude Code、Gemini 等全部支持 ACP wire MCP 的智能体；`resolve_mcp_command` 在 `PATH` 之外自动探测 `~/.local/bin`、`~/.cargo/bin` 等常见用户可执行目录及 Codeg 内置 `uv` 缓存）
     - 前端 UI：`src/components/harness/mcp/mcp-scope-picker.tsx`、`src/components/harness/mcp/mcp-project-view.tsx` 及 `mcp-toolbar.tsx` / `mcp-section.tsx` / `mcp-paste-dialog.tsx` / `mcp-editor-dialog.tsx`，支持在粘贴配置、手动添加弹窗中切换「全局 / 项目内部（`.mcp.json`）」安装位置，并在 MCP 页面新增「项目级」视图统一管理各项目的 MCP 服务。
   - **国际化约束**：所有新增前端文案必须同步写入 `src/i18n/messages/` 全部 10 种语言文件，确保 `src/i18n/messages.test.ts` 键集完全一致且符合 ICU 语法。

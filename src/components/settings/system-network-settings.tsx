@@ -541,7 +541,7 @@ export function SystemNetworkSettings() {
                     size="sm"
                     onClick={() =>
                       openUrl(
-                        "https://github.com/spacering-net/codeg/releases/latest"
+                        "https://github.com/Wangbaofushuai/codeg/releases/latest"
                       )
                     }
                   >
