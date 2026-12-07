@@ -130,7 +130,7 @@ INSTA_UPDATE=auto cargo test --features test-utils     # 自动写新 .snap
   - **对话与工作区回退**：
     - 后端快照引擎：`src-tauri/src/acp/checkpoint.rs`（基于 `$CODEG_DATA_DIR/checkpoints/` 独立影子裸 Git 仓库，不污染目标项目 `.git`；同时自动排除并过滤所有智能体外部资源目录如 `.agents/`、`.opencode/`、`.claude/`、`.grok/`、`.gemini/` 等以及 `.mcp.json`、`opencode.json` 等外部配置文件，确保回退只还原业务代码、资源与项目文档，绝不误删用户配置的 Skill / 插件 / MCP）
     - 后端回退协调器：`src-tauri/src/acp/rollback.rs`（支持 Claude Code / Codex 原生 `_session/rewind`、OpenCode SQLite 截断、Grok JSONL 截断、Antigravity SQLite `steps` 截断、以及任意 Agent 的第 1 条消息归零回退与独立工作区回退）
-    - 数据库表与服务：`workspace_checkpoint`（迁移 `m20261130_000002_workspace_checkpoint`）、`db/entities/workspace_checkpoint.rs`、`db/service/workspace_checkpoint_service.rs`
+    - 数据库表与服务：`workspace_checkpoint`（迁移 `m20261207_000001_workspace_checkpoint`）、`db/entities/workspace_checkpoint.rs`、`db/service/workspace_checkpoint_service.rs`
     - 命令与 HTTP 端点：`conversation_rollback_preview`、`conversation_rollback_execute`（同时注册 Tauri 命令与 Axum 路由）
     - 前端 UI：消息旁回退按钮（`src/components/message/message-list-view.tsx`）与回退确认弹窗（`src/components/message/rollback-dialog.tsx`），支持「对话 + 工作区 / 仅对话 / 仅工作区」、变更文件预览及原消息回填输入框。
   - **驾驭工程 GitHub Skill 扫描与导入**：
