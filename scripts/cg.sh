@@ -82,11 +82,11 @@ load_config() {
       esac
       key="${line%%=*}"
       val="${line#*=}"
-      # Strip optional surrounding single/double quotes
-      val="${val#\"}"
-      val="${val%\"}"
-      val="${val#\'}"
-      val="${val%\'}"
+      # Only unwrap matching surrounding quotes (preserves literal quotes in tokens)
+      case "$val" in
+        \"*\") val="${val#\"}"; val="${val%\"}" ;;
+        \'*\') val="${val#\'}"; val="${val%\'}" ;;
+      esac
       case "$key" in
         CODEG_REPO)         CODEG_REPO="$val" ;;
         CODEG_HOST)         CODEG_HOST="$val" ;;
@@ -179,6 +179,19 @@ get_installed_version() {
   fi
 }
 
+is_managed_process_running() {
+  local target_bin="${CODEG_INSTALL_DIR}/codeg-server"
+  local pid exe
+  for pid in /proc/[0-9]*; do
+    [ -L "${pid}/exe" ] || continue
+    exe="$(readlink -f "${pid}/exe" 2>/dev/null || true)"
+    case "$exe" in
+      "$target_bin"|"${target_bin} (deleted)") return 0 ;;
+    esac
+  done
+  return 1
+}
+
 get_service_state() {
   if has_systemd && [ -f "$CODEG_SYSTEMD_UNIT" ]; then
     if systemctl is-active --quiet "$CODEG_SERVICE_NAME" 2>/dev/null; then
@@ -186,7 +199,7 @@ get_service_state() {
     else
       echo "stopped"
     fi
-  elif pgrep -x codeg-server >/dev/null 2>&1; then
+  elif is_managed_process_running; then
     echo "running (non-systemd)"
   else
     echo "stopped"
@@ -206,7 +219,14 @@ get_public_ip() {
 }
 
 get_local_ip() {
-  hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1"
+  local ip=""
+  if command -v hostname >/dev/null 2>&1; then
+    ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+  fi
+  if [ -z "$ip" ] && command -v ip >/dev/null 2>&1; then
+    ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}' || true)"
+  fi
+  echo "${ip:-127.0.0.1}"
 }
 
 mask_token() {
@@ -287,9 +307,11 @@ stop_managed_processes() {
     for pid in /proc/[0-9]*; do
       [ -L "${pid}/exe" ] || continue
       exe="$(readlink -f "${pid}/exe" 2>/dev/null || true)"
-      if [ "$exe" = "$target_bin" ]; then
-        kill -TERM "${pid#/proc/}" 2>/dev/null || true
-      fi
+      case "$exe" in
+        "$target_bin"|"${target_bin} (deleted)")
+          kill -TERM "${pid#/proc/}" 2>/dev/null || true
+          ;;
+      esac
     done
   done
 }
@@ -450,7 +472,10 @@ cmd_serve() {
 wait_for_health() {
   local port="$1"
   local i code
-  for i in $(seq 1 15); do
+  for i in $(seq 1 25); do
+    if has_systemd && [ -f "$CODEG_SYSTEMD_UNIT" ] && systemctl is-failed --quiet "$CODEG_SERVICE_NAME" 2>/dev/null; then
+      return 1
+    fi
     code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${port}/" 2>/dev/null || echo "000")
     if [ "$code" = "200" ] || [ "$code" = "302" ] || [ "$code" = "307" ]; then
       return 0
@@ -468,7 +493,9 @@ cmd_start() {
     if wait_for_health "$CODEG_PORT"; then
       ok "Codeg 服务已启动 (${CODEG_HOST}:${CODEG_PORT})"
     else
-      warn "服务已启动但暂未响应健康检查，可用 cg logs 查看日志。"
+      warn "服务未在 25 秒内通过健康检查，最近 10 行日志："
+      journalctl -u "$CODEG_SERVICE_NAME" -n 10 --no-pager 2>/dev/null || true
+      warn "可用 cg logs 查看完整日志。"
     fi
   else
     err "未找到 systemd 服务 (${CODEG_SYSTEMD_UNIT})，请先运行 vps-install.sh 安装。"
@@ -496,7 +523,9 @@ cmd_restart() {
     if wait_for_health "$CODEG_PORT"; then
       ok "Codeg 服务已重启并就绪 (${CODEG_HOST}:${CODEG_PORT})"
     else
-      warn "服务已重启但健康检查超时，请执行 cg logs 排查。"
+      warn "服务重启后未在 25 秒内就绪，最近 10 行日志："
+      journalctl -u "$CODEG_SERVICE_NAME" -n 10 --no-pager 2>/dev/null || true
+      warn "请执行 cg logs 排查。"
     fi
   else
     err "未找到 systemd 服务 (${CODEG_SYSTEMD_UNIT})。"
@@ -562,17 +591,21 @@ cmd_info() {
 
 cmd_logs() {
   local lines="${1:-100}"
+  # Keep Ctrl+C inside log viewer from terminating the interactive `cg` menu.
+  trap ':' INT
   if has_systemd && [ -f "$CODEG_SYSTEMD_UNIT" ]; then
     info "按 Ctrl+C 退出实时日志..."
-    journalctl -u "$CODEG_SERVICE_NAME" -n "$lines" -f
+    journalctl -u "$CODEG_SERVICE_NAME" -n "$lines" -f || true
   else
     load_config
     if [ -d "${CODEG_DATA_DIR}/logs" ]; then
+      info "按 Ctrl+C 退出实时日志..."
       tail -n "$lines" -f "${CODEG_DATA_DIR}"/logs/*.log 2>/dev/null || err "未找到日志文件。"
     else
       err "未检测到 systemd 日志或日志目录。"
     fi
   fi
+  trap - INT
 }
 
 # ── Configuration commands (public access, port, password, firewall) ──
@@ -712,6 +745,24 @@ cmd_firewall() {
 
 # ── Update command (downloads & verifies signed Fork Release) ──
 
+_CG_ACTIVE_TMP_DIR=""
+cleanup_active_tmp_dir() {
+  if [ -n "${_CG_ACTIVE_TMP_DIR:-}" ] && [ -d "$_CG_ACTIVE_TMP_DIR" ]; then
+    rm -rf "$_CG_ACTIVE_TMP_DIR"
+    _CG_ACTIVE_TMP_DIR=""
+  fi
+}
+trap cleanup_active_tmp_dir EXIT INT TERM
+
+install_bin_atomic() {
+  local src="$1"
+  local name="$2"
+  local staged="${CODEG_INSTALL_DIR}/.${name}.new"
+  mv -f "$src" "$staged"
+  chmod +x "$staged"
+  mv -f "$staged" "${CODEG_INSTALL_DIR}/${name}"
+}
+
 cmd_update() {
   require_root "update"
   load_config
@@ -727,7 +778,7 @@ cmd_update() {
   local manifest_url="https://github.com/${CODEG_REPO}/releases/latest/download/latest.json"
   if [ -z "$target_ver" ]; then
     local manifest_json
-    if ! manifest_json=$(curl -fsSL "$manifest_url" 2>/dev/null); then
+    if ! manifest_json=$(curl -fsSL --connect-timeout 15 --retry 2 "$manifest_url" 2>/dev/null); then
       err "无法拉取更新清单 (${manifest_url})，请确认仓库已发布 Release 或检查网络连接。"
       return 1
     fi
@@ -753,26 +804,29 @@ cmd_update() {
   local base_url="https://github.com/${CODEG_REPO}/releases/download/${tag}"
   local tmp_dir
   tmp_dir="$(pick_tmp_dir 350 "$CODEG_DATA_DIR")" || return 1
-  trap 'rm -rf "${tmp_dir:-}"' RETURN
+  _CG_ACTIVE_TMP_DIR="$tmp_dir"
   info "使用临时解压目录: ${tmp_dir}"
 
   info "下载 ${artifact}.tar.gz ..."
-  if ! curl -fSL --progress-bar -o "${tmp_dir}/${artifact}.tar.gz" "${base_url}/${artifact}.tar.gz"; then
+  if ! curl -fSL --connect-timeout 15 --retry 2 --progress-bar -o "${tmp_dir}/${artifact}.tar.gz" "${base_url}/${artifact}.tar.gz"; then
+    cleanup_active_tmp_dir
     err "下载 ${artifact}.tar.gz 失败（请确认 ${tag} 包含当前架构构建产物）。"
     return 1
   fi
 
-  if curl -fsSL -o "${tmp_dir}/${artifact}.tar.gz.sha256" "${base_url}/${artifact}.tar.gz.sha256" 2>/dev/null; then
+  if command -v sha256sum >/dev/null 2>&1 \
+    && curl -fsSL --connect-timeout 15 --retry 2 -o "${tmp_dir}/${artifact}.tar.gz.sha256" "${base_url}/${artifact}.tar.gz.sha256" 2>/dev/null; then
     local expected_sha actual_sha
     expected_sha=$(awk '{print $1}' "${tmp_dir}/${artifact}.tar.gz.sha256")
     actual_sha=$(sha256sum "${tmp_dir}/${artifact}.tar.gz" | awk '{print $1}')
     if [ -n "$expected_sha" ] && [ "$expected_sha" != "$actual_sha" ]; then
+      cleanup_active_tmp_dir
       err "SHA256 校验失败！预期: ${expected_sha}，实际: ${actual_sha}"
       return 1
     fi
     ok "SHA256 校验通过 (${actual_sha:0:16}...)"
   else
-    warn "未找到 .sha256 校验文件，跳过校验。"
+    warn "未找到 .sha256 校验文件或 sha256sum，跳过校验。"
   fi
 
   info "解压更新包..."
@@ -783,6 +837,7 @@ cmd_update() {
     bundle_root="$tmp_dir"
   fi
   if [ ! -f "${bundle_root}/codeg-server" ] || [ ! -f "${bundle_root}/codeg-mcp" ] || [ ! -d "${bundle_root}/web" ]; then
+    cleanup_active_tmp_dir
     err "更新包不完整（缺少 codeg-server / codeg-mcp / web）。"
     return 1
   fi
@@ -795,31 +850,30 @@ cmd_update() {
   fi
 
   mkdir -p "$CODEG_INSTALL_DIR" "$CODEG_SHARE_DIR"
-  cp -f "${bundle_root}/codeg-server" "${CODEG_INSTALL_DIR}/codeg-server"
-  cp -f "${bundle_root}/codeg-mcp" "${CODEG_INSTALL_DIR}/codeg-mcp"
-  chmod +x "${CODEG_INSTALL_DIR}/codeg-server" "${CODEG_INSTALL_DIR}/codeg-mcp"
+  install_bin_atomic "${bundle_root}/codeg-server" "codeg-server"
+  install_bin_atomic "${bundle_root}/codeg-mcp" "codeg-mcp"
 
   local opt_bin
   for opt_bin in codeg-cli codeg-computer-helper; do
     if [ -f "${bundle_root}/${opt_bin}" ]; then
-      cp -f "${bundle_root}/${opt_bin}" "${CODEG_INSTALL_DIR}/${opt_bin}"
-      chmod +x "${CODEG_INSTALL_DIR}/${opt_bin}"
+      install_bin_atomic "${bundle_root}/${opt_bin}" "${opt_bin}"
     fi
   done
 
   rm -rf "${CODEG_STATIC_DIR}.new"
-  cp -r "${bundle_root}/web" "${CODEG_STATIC_DIR}.new"
+  mv -f "${bundle_root}/web" "${CODEG_STATIC_DIR}.new"
   rm -rf "$CODEG_STATIC_DIR"
-  mv "${CODEG_STATIC_DIR}.new" "$CODEG_STATIC_DIR"
+  mv -f "${CODEG_STATIC_DIR}.new" "$CODEG_STATIC_DIR"
 
-  # Also refresh cg itself from main if reachable
-  if curl -fsSL -o "${tmp_dir}/cg.sh" "https://raw.githubusercontent.com/${CODEG_REPO}/main/scripts/cg.sh" 2>/dev/null; then
+  # Atomically refresh `cg` (replaces directory entry with new inode so running bash stays safe)
+  if curl -fsSL --connect-timeout 15 --retry 2 -o "${tmp_dir}/cg.sh" "https://raw.githubusercontent.com/${CODEG_REPO}/main/scripts/cg.sh" 2>/dev/null; then
     if head -1 "${tmp_dir}/cg.sh" | grep -q '^#!/usr/bin/env bash'; then
-      cp -f "${tmp_dir}/cg.sh" "${CODEG_INSTALL_DIR}/cg"
-      chmod +x "${CODEG_INSTALL_DIR}/cg"
+      install_bin_atomic "${tmp_dir}/cg.sh" "cg"
       ok "已同步更新控制终端 cg。"
     fi
   fi
+
+  cleanup_active_tmp_dir
 
   if [ "$was_running" -eq 1 ] || { has_systemd && [ -f "$CODEG_SYSTEMD_UNIT" ]; }; then
     cmd_restart || true

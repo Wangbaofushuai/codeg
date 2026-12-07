@@ -20,7 +20,13 @@
   Run every AI coding agent in one place — and let them work together.
 </p>
 
-<h3 align="center"><a href="https://github.com/spacering-net/codeg/releases/latest"><ins>Download Codeg</ins></a> · <a href="https://docs.codeg.app"><ins>Documentation</ins></a></h3>
+<h3 align="center"><a href="https://github.com/Wangbaofushuai/codeg/releases/latest"><ins>Download Fork Releases</ins></a> · <a href="#-linux-vps-one-click-deploy-fork"><ins>Linux VPS One-Click Deploy</ins></a> · <a href="https://docs.codeg.app"><ins>Documentation</ins></a></h3>
+
+> **Personal Fork (`Wangbaofushuai/codeg`)** — Continuously synced with upstream [`spacering-net/codeg`](https://github.com/spacering-net/codeg), with the following additions:
+> - **Per-Message Conversation & Workspace Rollback** (shadow Git checkpoints with Harness external resource protection for `.agents/`, `.mcp.json`, skills & plugins)
+> - **GitHub Skill Importer** (`Harness → Skills → + Add → Import from GitHub`, global or project-scoped)
+> - **Project-Scoped MCP (`.mcp.json`) & Automatic ACP Wire Injection** (with automatic user bin PATH fallback for `uvx` / `~/.local/bin`)
+> - **One-Click Linux VPS Deployment & `cg` Control Terminal** (`systemd` daemon, signed Fork Releases & in-app self-update, firewall integration, tiered complete uninstall)
 
 <p align="center">
   <picture>
@@ -249,6 +255,31 @@ Codeg talks to every agent over the [Agent Client Protocol](https://agentclientp
 Not on the list? Pick any agent from the public ACP registry or paste its distribution JSON — Codeg installs it, checks that it launches, and treats it like a built-in. Runtime requirements and where each agent keeps its sessions: [Supported Agents](https://docs.codeg.app/guide/supported-agents).
 
 ## 📦 Install
+
+### 🚀 Linux VPS One-Click Deploy (Fork)
+
+Deploy a production-ready `codeg-server` on Linux VPS (`x86_64`) with `systemd` supervision, protected token config (`/etc/codeg/codeg.env`), automatic `PATH` enrichment (`~/.local/bin`, `~/.cargo/bin`, `nvm`), firewall integration (`ufw`/`firewalld`), and the interactive **`cg`** control terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Wangbaofushuai/codeg/main/scripts/vps-install.sh | bash
+```
+
+Once installed, run **`cg`** anywhere in the terminal to open the interactive control panel, or use subcommands directly:
+
+| Command | Description |
+| :--- | :--- |
+| `cg` | Open the interactive VPS control terminal menu |
+| `cg status` / `cg info [--show-token]` | Show service status, version, access URLs, and access token |
+| `cg start` / `cg stop` / `cg restart` | Start, stop, or restart `codeg.service` |
+| `cg logs [N]` | Stream live `journalctl` logs (default last 100 lines) |
+| `cg update [VERSION]` | Check and update to the latest signed Fork Release (SHA256 verified) |
+| `cg public [on\|off]` | Toggle public access (`0.0.0.0` ↔ `127.0.0.1`) with firewall prompt |
+| `cg port [PORT]` | Change listening port with conflict check and firewall prompt |
+| `cg password [PASS\|--random]` | Set a custom access password or generate a random 32-char `CODEG_TOKEN` |
+| `cg firewall` | Manage `ufw` / `firewalld` rules for the Codeg port |
+| `cg uninstall` | Tiered complete uninstall (Standard: Codeg + data + managed Agent caches/skills; Nuclear: full purge of all external Agent/Skill/MCP dirs with `DELETE ALL` confirmation) |
+
+---
 
 **Desktop** — installers for macOS, Windows, and Linux are on [Releases](https://github.com/spacering-net/codeg/releases/latest); setup steps in [Installation](https://docs.codeg.app/getting-started/installation).
 

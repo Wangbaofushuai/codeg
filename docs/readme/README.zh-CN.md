@@ -20,7 +20,13 @@
   把所有 AI 编码智能体收进同一个地方 —— 并让它们协同工作。
 </p>
 
-<h3 align="center"><a href="https://github.com/spacering-net/codeg/releases/latest"><ins>下载 Codeg</ins></a> · <a href="https://docs.codeg.app/zh"><ins>使用文档</ins></a></h3>
+<h3 align="center"><a href="https://github.com/Wangbaofushuai/codeg/releases/latest"><ins>下载 Fork 发布版</ins></a> · <a href="#-linux-vps-一键部署与-cg-控制终端fork-专属"><ins>Linux VPS 一键部署</ins></a> · <a href="https://docs.codeg.app/zh"><ins>使用文档</ins></a></h3>
+
+> **个人二开版（`Wangbaofushuai/codeg`）** — 持续同步上游 [`spacering-net/codeg`](https://github.com/spacering-net/codeg)，并在原版基础上新增以下增强能力：
+> - **消息旁一键回退（对话上下文 + 工作区）**：独立影子 Git 快照，支持「对话+工作区 / 仅对话 / 仅工作区」三模式与变更文件预览，自动排除保护 `.agents/`、`.mcp.json` 等外部驾驭资源
+> - **驾驭工程 GitHub Skill 扫描与导入**：支持输入 GitHub 仓库/子路径自动扫描 `SKILL.md`，按需安装到全局或项目内部
+> - **项目级 MCP（`.mcp.json`）管理与 ACP 自动注入**：支持全局 / 项目内部安装切换，会话启动自动合并注入并自动探测 `~/.local/bin`（如 `uvx`）等用户目录
+> - **Linux VPS 一键部署与 `cg` 交互式控制终端**：`systemd` 守护、Fork 专属签名更新与网页一键自更新、防火墙联动、分级彻底卸载
 
 <p align="center">
   <picture>
@@ -249,6 +255,31 @@ Codeg 通过 [Agent Client Protocol](https://agentclientprotocol.com) 与每个�
 名单之外的呢？从公开的 ACP 注册表里挑一个，或者粘贴它的 distribution JSON——Codeg 会安装它、预检它能否启动，然后像对待内置智能体一样对待它。各自的运行环境要求以及会话在磁盘上的存放位置，见 [支持的智能体](https://docs.codeg.app/zh/guide/supported-agents)。
 
 ## 📦 安装
+
+### 🚀 Linux VPS 一键部署与 `cg` 控制终端（Fork 专属）
+
+适用于 Linux VPS（`x86_64`）的一键部署脚本：自动从本 Fork Release 拉取并校验 SHA256、配置 `systemd` 守护服务（`--supervise` + 自动加载 `~/.local/bin`、`~/.cargo/bin`、`nvm` 环境）、写入 `0600` 受保护配置文件 `/etc/codeg/codeg.env`、联动防火墙，并安装全局控制台命令 **`cg`**：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Wangbaofushuai/codeg/main/scripts/vps-install.sh | bash
+```
+
+安装完成后，在终端任意位置输入 **`cg`** 即可调出交互式控制面板，也支持直接使用快捷子命令：
+
+| 命令 | 说明 |
+| :--- | :--- |
+| `cg` | 打开交互式控制终端菜单（查看状态、一键管理） |
+| `cg status` / `cg info [--show-token]` | 查看服务状态、版本号、公网/内网访问地址与入口密码 |
+| `cg start` / `cg stop` / `cg restart` | 启动 / 停止 / 重启 `codeg.service` |
+| `cg logs [N]` | 实时查看最近 `N` 行服务日志（默认 100 行，按 `Ctrl+C` 返回菜单） |
+| `cg update [VERSION]` | 从本 Fork Release 检查并一键更新至最新版（校验 SHA256） |
+| `cg public [on\|off]` | 开启 / 关闭公网访问（`0.0.0.0` ↔ `127.0.0.1`）并提示联动防火墙 |
+| `cg port [PORT]` | 修改监听端口（自动检测冲突并提示联动防火墙） |
+| `cg password [新密码\|--random]` | 修改自定义入口密码或一键生成 32 位随机强密码（`CODEG_TOKEN`） |
+| `cg firewall` | 管理 `ufw` / `firewalld` 端口放行与关闭规则 |
+| `cg uninstall` | 分级彻底卸载（标准彻底卸载：清除 Codeg 本体/数据/托管 Agent 缓存/Codeg 软链接技能与已选 npm Agent 包；核弹全清：输入 `DELETE ALL` 连带清空全部外部 Agent/Skill/MCP 目录） |
+
+---
 
 **桌面端** — macOS、Windows 与 Linux 的安装包都在 [Releases](https://github.com/spacering-net/codeg/releases/latest)，安装步骤见 [安装](https://docs.codeg.app/zh/getting-started/installation)。
 

@@ -102,6 +102,11 @@ for cmd in curl tar; do
   fi
 done
 
+if ! id "$SERVICE_USER" >/dev/null 2>&1; then
+  err "指定的运行用户不存在: ${SERVICE_USER}"
+  exit 1
+fi
+
 # ── Prompt helpers (safe under `curl ... | bash`) ──
 
 can_prompt() {
@@ -193,6 +198,40 @@ validate_port() {
   [ "$p" -ge 1 ] && [ "$p" -le 65535 ]
 }
 
+is_port_in_use() {
+  local p="$1"
+  if command -v ss >/dev/null 2>&1; then
+    ss -tlnH 2>/dev/null | awk '{print $4}' | grep -Eq "(:|\\])${p}\$"
+  elif command -v netstat >/dev/null 2>&1; then
+    netstat -tln 2>/dev/null | awk '{print $4}' | grep -Eq "(:|\\])${p}\$"
+  else
+    return 1
+  fi
+}
+
+get_local_ip() {
+  local ip=""
+  if command -v hostname >/dev/null 2>&1; then
+    ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+  fi
+  if [ -z "$ip" ] && command -v ip >/dev/null 2>&1; then
+    ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}' || true)"
+  fi
+  echo "${ip:-127.0.0.1}"
+}
+
+resolve_user_home() {
+  local user="$1"
+  local home=""
+  if command -v getent >/dev/null 2>&1; then
+    home="$(getent passwd "$user" 2>/dev/null | cut -d: -f6 || true)"
+  fi
+  if [ -z "$home" ] && [ -r /etc/passwd ]; then
+    home="$(awk -F: -v u="$user" '$1==u {print $6; exit}' /etc/passwd 2>/dev/null || true)"
+  fi
+  [ -n "$home" ] && [ -d "$home" ] && echo "$home" || echo "/root"
+}
+
 detect_firewall() {
   if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi "Status: active"; then
     echo "ufw"
@@ -247,6 +286,9 @@ if ! validate_port "$PORT"; then
   err "端口号无效: ${PORT}"
   exit 1
 fi
+if [ ! -f "$ENV_FILE" ] && is_port_in_use "$PORT"; then
+  warn "检测到端口 ${PORT} 当前已被其他进程占用！安装后若启动冲突，可用 cg port 修改端口。"
+fi
 
 if [ -z "$HOST" ]; then
   pub_ans=""
@@ -272,12 +314,12 @@ fi
 
 if [ -z "$VERSION" ]; then
   info "正在查询 https://github.com/${REPO} 最新版本..."
-  MANIFEST_JSON=$(curl -fsSL "https://github.com/${REPO}/releases/latest/download/latest.json" 2>/dev/null || true)
+  MANIFEST_JSON=$(curl -fsSL --connect-timeout 15 --retry 2 "https://github.com/${REPO}/releases/latest/download/latest.json" 2>/dev/null || true)
   if [ -n "$MANIFEST_JSON" ]; then
     VERSION=$(printf '%s' "$MANIFEST_JSON" | grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 | cut -d'"' -f4)
   fi
   if [ -z "$VERSION" ]; then
-    VERSION=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
+    VERSION=$(curl -fsSL --connect-timeout 15 --retry 2 "https://api.github.com/repos/${REPO}/releases/latest" \
       | grep '"tag_name"' | head -1 | cut -d'"' -f4 || true)
   fi
   if [ -z "$VERSION" ]; then
@@ -293,11 +335,11 @@ info "准备安装版本: ${TAG} (${ARTIFACT}.tar.gz)"
 # ── Download & verify release archive ──
 
 TMP_DIR="$(pick_tmp_dir 350 "$DATA_DIR")" || exit 1
-trap 'rm -rf "${TMP_DIR:-}"' EXIT
+trap 'rm -rf "${TMP_DIR:-}"' EXIT INT TERM
 info "使用临时解压目录: ${TMP_DIR}"
 
 info "下载安装包 ${BASE_URL}/${ARTIFACT}.tar.gz ..."
-if ! curl -fSL --progress-bar -o "${TMP_DIR}/${ARTIFACT}.tar.gz" "${BASE_URL}/${ARTIFACT}.tar.gz"; then
+if ! curl -fSL --connect-timeout 15 --retry 2 --progress-bar -o "${TMP_DIR}/${ARTIFACT}.tar.gz" "${BASE_URL}/${ARTIFACT}.tar.gz"; then
   err "下载 ${ARTIFACT}.tar.gz 失败！"
   if [ "$ARCH_SUFFIX" = "arm64" ]; then
     err "提示: 当前 Fork Release 可能仅发布了 linux-x64 产物，请在仓库 Actions 中补充 arm64 构建。"
@@ -305,7 +347,8 @@ if ! curl -fSL --progress-bar -o "${TMP_DIR}/${ARTIFACT}.tar.gz" "${BASE_URL}/${
   exit 1
 fi
 
-if curl -fsSL -o "${TMP_DIR}/${ARTIFACT}.tar.gz.sha256" "${BASE_URL}/${ARTIFACT}.tar.gz.sha256" 2>/dev/null; then
+if command -v sha256sum >/dev/null 2>&1 \
+  && curl -fsSL --connect-timeout 15 --retry 2 -o "${TMP_DIR}/${ARTIFACT}.tar.gz.sha256" "${BASE_URL}/${ARTIFACT}.tar.gz.sha256" 2>/dev/null; then
   EXPECTED_SHA=$(awk '{print $1}' "${TMP_DIR}/${ARTIFACT}.tar.gz.sha256")
   ACTUAL_SHA=$(sha256sum "${TMP_DIR}/${ARTIFACT}.tar.gz" | awk '{print $1}')
   if [ -n "$EXPECTED_SHA" ] && [ "$EXPECTED_SHA" != "$ACTUAL_SHA" ]; then
@@ -314,7 +357,7 @@ if curl -fsSL -o "${TMP_DIR}/${ARTIFACT}.tar.gz.sha256" "${BASE_URL}/${ARTIFACT}
   fi
   ok "安装包 SHA256 校验通过 (${ACTUAL_SHA:0:16}...)"
 else
-  warn "未检测到 .sha256 校验文件，继续解压安装。"
+  warn "未检测到 .sha256 校验文件或 sha256sum，继续解压安装。"
 fi
 
 info "解压安装包..."
@@ -334,47 +377,61 @@ if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   systemctl stop "$SERVICE_NAME" 2>/dev/null || true
 fi
 
-# ── Install binaries, web assets, and cg control CLI ──
+# ── Install binaries, web assets, and cg control CLI (atomic move saves disk peak) ──
 
 mkdir -p "$INSTALL_DIR" "$SHARE_DIR" "$ENV_DIR" "$DATA_DIR"
 
-cp -f "${BUNDLE_ROOT}/codeg-server" "${INSTALL_DIR}/codeg-server"
-cp -f "${BUNDLE_ROOT}/codeg-mcp" "${INSTALL_DIR}/codeg-mcp"
-chmod +x "${INSTALL_DIR}/codeg-server" "${INSTALL_DIR}/codeg-mcp"
+install_bin_atomic() {
+  local src="$1"
+  local name="$2"
+  local staged="${INSTALL_DIR}/.${name}.new"
+  mv -f "$src" "$staged"
+  chmod +x "$staged"
+  mv -f "$staged" "${INSTALL_DIR}/${name}"
+}
+
+install_bin_atomic "${BUNDLE_ROOT}/codeg-server" "codeg-server"
+install_bin_atomic "${BUNDLE_ROOT}/codeg-mcp" "codeg-mcp"
 
 for opt_bin in codeg-cli codeg-computer-helper; do
   if [ -f "${BUNDLE_ROOT}/${opt_bin}" ]; then
-    cp -f "${BUNDLE_ROOT}/${opt_bin}" "${INSTALL_DIR}/${opt_bin}"
-    chmod +x "${INSTALL_DIR}/${opt_bin}"
+    install_bin_atomic "${BUNDLE_ROOT}/${opt_bin}" "${opt_bin}"
   fi
 done
 
 rm -rf "${WEB_DIR}.new"
-cp -r "${BUNDLE_ROOT}/web" "${WEB_DIR}.new"
+mv -f "${BUNDLE_ROOT}/web" "${WEB_DIR}.new"
 rm -rf "$WEB_DIR"
-mv "${WEB_DIR}.new" "$WEB_DIR"
+mv -f "${WEB_DIR}.new" "$WEB_DIR"
 
 # Install `cg` control terminal (prefer local sibling when executed from repo checkout)
 SCRIPT_DIR=""
 if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
+CG_STAGED="${INSTALL_DIR}/.cg.new"
 if [ -n "$SCRIPT_DIR" ] && [ -f "${SCRIPT_DIR}/cg.sh" ]; then
-  cp -f "${SCRIPT_DIR}/cg.sh" "${INSTALL_DIR}/cg"
+  cp -f "${SCRIPT_DIR}/cg.sh" "$CG_STAGED"
 else
   info "安装控制台管理工具 cg..."
-  if ! curl -fsSL -o "${INSTALL_DIR}/cg" "https://raw.githubusercontent.com/${REPO}/main/scripts/cg.sh"; then
+  if ! curl -fsSL --connect-timeout 15 --retry 2 -o "$CG_STAGED" "https://raw.githubusercontent.com/${REPO}/main/scripts/cg.sh"; then
+    rm -f "$CG_STAGED"
     err "下载 cg 控制脚本失败。"
     exit 1
   fi
 fi
-chmod +x "${INSTALL_DIR}/cg"
+if ! head -1 "$CG_STAGED" | grep -q '^#!/usr/bin/env bash'; then
+  rm -f "$CG_STAGED"
+  err "下载的 cg 脚本内容异常，请稍后重试。"
+  exit 1
+fi
+chmod +x "$CG_STAGED"
+mv -f "$CG_STAGED" "${INSTALL_DIR}/cg"
 ok "已安装二进制与控制终端: ${INSTALL_DIR}/codeg-server, ${INSTALL_DIR}/codeg-mcp, ${INSTALL_DIR}/cg"
 
 # ── Write configuration (/etc/codeg/codeg.env, chmod 600) ──
 
-SERVICE_HOME="$(eval echo "~${SERVICE_USER}" 2>/dev/null || echo "/root")"
-[ -d "$SERVICE_HOME" ] || SERVICE_HOME="/root"
+SERVICE_HOME="$(resolve_user_home "$SERVICE_USER")"
 
 TMP_ENV="$(mktemp "${ENV_DIR}/.codeg.env.XXXXXX")"
 chmod 600 "$TMP_ENV"
@@ -430,7 +487,10 @@ EOF
 
   info "等待 Codeg 服务就绪..."
   READY=0
-  for _ in $(seq 1 15); do
+  for _ in $(seq 1 25); do
+    if systemctl is-failed --quiet "$SERVICE_NAME" 2>/dev/null; then
+      break
+    fi
     CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${PORT}/" 2>/dev/null || echo "000")
     if [ "$CODE" = "200" ] || [ "$CODE" = "302" ] || [ "$CODE" = "307" ]; then
       READY=1
@@ -441,7 +501,9 @@ EOF
   if [ "$READY" -eq 1 ]; then
     ok "systemd 服务 (${SERVICE_NAME}) 已启动并健康响应！"
   else
-    warn "systemd 服务已启动，但健康检查暂未返回 200，请运行 cg logs 查看启动日志。"
+    warn "systemd 服务未在 25 秒内就绪，最近 10 行启动日志如下："
+    journalctl -u "$SERVICE_NAME" -n 10 --no-pager 2>/dev/null || true
+    warn "可用 cg logs 查看完整日志。"
   fi
 else
   warn "当前环境未运行 systemd（例如 Docker 容器），已跳过服务注册；可手动执行: cg _serve"
@@ -472,7 +534,7 @@ fi
 # ── Print 1Panel-style installation summary ──
 
 PUB_IP="$(get_public_ip)"
-LOCAL_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
+LOCAL_IP="$(get_local_ip)"
 
 printf "\n"
 printf "%b╔══════════════════════════════════════════════════════════╗%b\n" "$C_GREEN" "$C_RESET"
@@ -487,6 +549,7 @@ if [ "$HOST" = "0.0.0.0" ] || [ "$HOST" = "::" ]; then
   printf "  内网访问地址 : http://%s:%s\n" "$LOCAL_IP" "$PORT"
 else
   printf "  本机访问地址 : %bhttp://127.0.0.1:%s%b (公网访问未开启)\n" "$C_BOLD$C_YELLOW" "$PORT" "$C_RESET"
+  printf "  SSH 隧道命令 : ssh -L %s:127.0.0.1:%s %s@%s\n" "$PORT" "$PORT" "$SERVICE_USER" "${PUB_IP:-<你的VPS公网IP>}"
   printf "  开启公网命令 : cg public on\n"
 fi
 printf "  面板入口密码 : %b%s%b\n" "$C_BOLD$C_GREEN" "$TOKEN" "$C_RESET"
