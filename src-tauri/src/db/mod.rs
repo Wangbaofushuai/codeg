@@ -82,6 +82,7 @@ pub async fn init_database(
         .sqlx_logging(false);
     let migrate_conn = Database::connect(migrate_opts).await?;
     apply_sqlite_pragmas(&migrate_conn).await?;
+    reconcile_fork_migration_renames(&migrate_conn).await;
     Migrator::up(&migrate_conn, None)
         .await
         .map_err(|e| DbError::Migration(e.to_string()))?;
@@ -158,4 +159,59 @@ async fn apply_sqlite_pragmas(conn: &DatabaseConnection) -> Result<(), DbError> 
             .await?;
     }
     Ok(())
+}
+
+/// Reconcile renamed personal-fork migration entries before SeaORM validates
+/// `seaql_migrations`. Earlier fork builds (v0.50.x) recorded the checkpoint
+/// table under `m20261130_000002_workspace_checkpoint`; when upstream v0.52.0
+/// introduced later-dated migrations, it was renamed to
+/// `m20261207_000001_workspace_checkpoint` (which uses `IF NOT EXISTS` for
+/// both table and index). Deleting the obsolete version row here lets SeaORM
+/// apply the newer upstream migrations and re-register the renamed migration
+/// in strict order without losing any existing checkpoint rows.
+async fn reconcile_fork_migration_renames(conn: &DatabaseConnection) {
+    let stmt = Statement::from_string(
+        DbBackend::Sqlite,
+        "DELETE FROM seaql_migrations WHERE version = 'm20261130_000002_workspace_checkpoint';"
+            .to_owned(),
+    );
+    // Expected to fail on a brand-new database before `seaql_migrations` exists.
+    let _ = conn.execute(stmt).await;
+}
+
+#[cfg(test)]
+mod fork_migration_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn upgrades_existing_fork_v050_checkpoint_migration_row_cleanly() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // First bootstrap a fresh DB to latest schema.
+        let db = init_database(dir.path(), "0.52.0").await.expect("initial init");
+        // Simulate an older Fork v0.50.2 database that had the old migration name
+        // recorded in `seaql_migrations` instead of the renamed one.
+        db.conn
+            .execute(Statement::from_string(
+                DbBackend::Sqlite,
+                "DELETE FROM seaql_migrations WHERE version = 'm20261207_000001_workspace_checkpoint';"
+                    .to_owned(),
+            ))
+            .await
+            .expect("delete renamed row");
+        db.conn
+            .execute(Statement::from_string(
+                DbBackend::Sqlite,
+                "INSERT INTO seaql_migrations (version, applied_at) VALUES ('m20261130_000002_workspace_checkpoint', 1796000000);"
+                    .to_owned(),
+            ))
+            .await
+            .expect("insert legacy row");
+        db.conn.close().await.expect("close first conn");
+
+        // Re-running init_database must reconcile the rename and succeed cleanly.
+        let upgraded = init_database(dir.path(), "0.52.0")
+            .await
+            .expect("upgraded init should succeed");
+        upgraded.conn.close().await.expect("close upgraded conn");
+    }
 }
