@@ -235,10 +235,50 @@ prompt_read() {
     IFS= read -r input || true
   fi
   input="${input%$'\r'}"
+  input="$(printf '%s' "$input" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
   if [ -z "$input" ] && [ -n "$default_val" ]; then
     input="$default_val"
   fi
   printf -v "$var_name" '%s' "$input"
+}
+
+dir_free_mb() {
+  local d="$1"
+  while [ -n "$d" ] && [ "$d" != "/" ] && [ ! -d "$d" ]; do
+    d="$(dirname "$d")"
+  done
+  [ -d "$d" ] || return 1
+  df -Pm "$d" 2>/dev/null | awk 'NR==2 {print $4}'
+}
+
+pick_tmp_dir() {
+  local need_mb="${1:-350}"
+  local extra_dir="${2:-}"
+  local candidates=()
+  [ -n "${TMPDIR:-}" ] && candidates+=("$TMPDIR")
+  candidates+=("/var/tmp")
+  [ -n "$extra_dir" ] && candidates+=("$extra_dir")
+  candidates+=("/var/cache" "/root" "/tmp")
+
+  local cand avail target
+  for cand in "${candidates[@]}"; do
+    [ -n "$cand" ] || continue
+    avail="$(dir_free_mb "$cand" || echo 0)"
+    case "$avail" in ''|*[!0-9]*) avail=0 ;; esac
+    if [ "$avail" -ge "$need_mb" ]; then
+      if [ ! -d "$cand" ]; then
+        mkdir -p "$cand" 2>/dev/null || continue
+      fi
+      if target="$(mktemp -d "${cand%/}/codeg-update.XXXXXX" 2>/dev/null)"; then
+        echo "$target"
+        return 0
+      fi
+    fi
+  done
+
+  err "没有找到可用空间 >= ${need_mb}MB 的临时解压目录（/tmp 可能为小容量内存盘或硬盘空间不足）。"
+  df -h / /tmp /var/tmp 2>/dev/null >&2 || true
+  return 1
 }
 
 stop_managed_processes() {
@@ -712,8 +752,9 @@ cmd_update() {
 
   local base_url="https://github.com/${CODEG_REPO}/releases/download/${tag}"
   local tmp_dir
-  tmp_dir="$(mktemp -d)"
+  tmp_dir="$(pick_tmp_dir 350 "$CODEG_DATA_DIR")" || return 1
   trap 'rm -rf "${tmp_dir:-}"' RETURN
+  info "使用临时解压目录: ${tmp_dir}"
 
   info "下载 ${artifact}.tar.gz ..."
   if ! curl -fSL --progress-bar -o "${tmp_dir}/${artifact}.tar.gz" "${base_url}/${artifact}.tar.gz"; then
@@ -736,6 +777,7 @@ cmd_update() {
 
   info "解压更新包..."
   tar -xzf "${tmp_dir}/${artifact}.tar.gz" -C "$tmp_dir"
+  rm -f "${tmp_dir}/${artifact}.tar.gz"
   local bundle_root="${tmp_dir}/${artifact}"
   if [ ! -f "${bundle_root}/codeg-server" ]; then
     bundle_root="$tmp_dir"

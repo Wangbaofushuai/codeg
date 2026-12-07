@@ -126,10 +126,53 @@ prompt_read() {
     fi
   fi
   input="${input%$'\r'}"
+  # Trim leading/trailing spaces to avoid accidental whitespace in port/token
+  input="$(printf '%s' "$input" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
   if [ -z "$input" ]; then
     input="$default_val"
   fi
   printf -v "$var_name" '%s' "$input"
+}
+
+dir_free_mb() {
+  local d="$1"
+  while [ -n "$d" ] && [ "$d" != "/" ] && [ ! -d "$d" ]; do
+    d="$(dirname "$d")"
+  done
+  [ -d "$d" ] || return 1
+  df -Pm "$d" 2>/dev/null | awk 'NR==2 {print $4}'
+}
+
+# Pick a disk-backed temporary base with enough space (avoids small /tmp tmpfs on low-RAM VPS).
+pick_tmp_dir() {
+  local need_mb="${1:-350}"
+  local extra_dir="${2:-}"
+  local candidates=()
+  [ -n "${TMPDIR:-}" ] && candidates+=("$TMPDIR")
+  candidates+=("/var/tmp")
+  [ -n "$extra_dir" ] && candidates+=("$extra_dir")
+  candidates+=("/var/cache" "/root" "/tmp")
+
+  local cand avail target
+  for cand in "${candidates[@]}"; do
+    [ -n "$cand" ] || continue
+    avail="$(dir_free_mb "$cand" || echo 0)"
+    case "$avail" in ''|*[!0-9]*) avail=0 ;; esac
+    if [ "$avail" -ge "$need_mb" ]; then
+      if [ ! -d "$cand" ]; then
+        mkdir -p "$cand" 2>/dev/null || continue
+      fi
+      if target="$(mktemp -d "${cand%/}/codeg-install.XXXXXX" 2>/dev/null)"; then
+        echo "$target"
+        return 0
+      fi
+    fi
+  done
+
+  err "没有找到可用空间 >= ${need_mb}MB 的临时解压目录（常见原因: /tmp 内存盘太小或硬盘剩余空间不足）。"
+  err "当前磁盘空间概况:"
+  df -h / /tmp /var/tmp 2>/dev/null >&2 || true
+  return 1
 }
 
 generate_token() {
@@ -249,8 +292,9 @@ info "准备安装版本: ${TAG} (${ARTIFACT}.tar.gz)"
 
 # ── Download & verify release archive ──
 
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(pick_tmp_dir 350 "$DATA_DIR")" || exit 1
 trap 'rm -rf "${TMP_DIR:-}"' EXIT
+info "使用临时解压目录: ${TMP_DIR}"
 
 info "下载安装包 ${BASE_URL}/${ARTIFACT}.tar.gz ..."
 if ! curl -fSL --progress-bar -o "${TMP_DIR}/${ARTIFACT}.tar.gz" "${BASE_URL}/${ARTIFACT}.tar.gz"; then
@@ -275,6 +319,7 @@ fi
 
 info "解压安装包..."
 tar -xzf "${TMP_DIR}/${ARTIFACT}.tar.gz" -C "$TMP_DIR"
+rm -f "${TMP_DIR}/${ARTIFACT}.tar.gz"
 BUNDLE_ROOT="${TMP_DIR}/${ARTIFACT}"
 [ -f "${BUNDLE_ROOT}/codeg-server" ] || BUNDLE_ROOT="$TMP_DIR"
 
