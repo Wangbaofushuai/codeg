@@ -119,6 +119,7 @@ import {
   type RollbackMode,
 } from "@/lib/api"
 import {
+  isRollbackSupportedAgent,
   RollbackDialog,
   type RollbackTargetInfo,
 } from "@/components/message/rollback-dialog"
@@ -2184,8 +2185,13 @@ const ConversationTabView = memo(function ConversationTabView({
     useState<RollbackTargetInfo | null>(null)
   const [rollbackExecuting, setRollbackExecuting] = useState(false)
 
+  const rollbackAgentSupported = isRollbackSupportedAgent(selectedAgent)
+
   const handleRollbackUserTurn = useCallback(
     (target: RollbackTargetInfo) => {
+      if (!isRollbackSupportedAgent(selectedAgentRef.current)) {
+        return
+      }
       if (connStatusRef.current === "prompting") {
         notify({
           level: "warning",
@@ -3149,7 +3155,8 @@ const ConversationTabView = memo(function ConversationTabView({
           onRollbackUserTurn={
             hasPersistedConversation &&
             dbConversationId != null &&
-            folderId != null
+            folderId != null &&
+            rollbackAgentSupported
               ? handleRollbackUserTurn
               : undefined
           }
@@ -3553,7 +3560,7 @@ const ConversationTabView = memo(function ConversationTabView({
         channel={feedback.channel}
       />
       <RollbackDialog
-        open={rollbackTarget !== null}
+        open={rollbackTarget !== null && rollbackAgentSupported}
         onOpenChange={(open) => {
           if (!open) setRollbackTarget(null)
         }}

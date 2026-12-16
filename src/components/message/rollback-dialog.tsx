@@ -31,6 +31,17 @@ import {
   type RollbackMode,
   type RollbackPreviewResponse,
 } from "@/lib/api"
+import type { AgentType } from "@/lib/types"
+
+/**
+ * Agents currently enabled for per-message conversation & workspace rollback.
+ * Keep in sync with `supports_rollback_agent` in `src-tauri/crates/codeg-acp/src/acp/rollback.rs`.
+ */
+export function isRollbackSupportedAgent(
+  agent: AgentType | null | undefined
+): boolean {
+  return agent === "claude_code" || agent === "antigravity"
+}
 
 export interface RollbackTargetInfo {
   turnId: string

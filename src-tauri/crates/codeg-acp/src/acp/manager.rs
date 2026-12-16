@@ -3004,7 +3004,11 @@ impl ConnectionManager {
         // Capture a pre-turn workspace snapshot (best-effort) right before
         // sending the prompt so the user can later preview and rollback
         // workspace file changes to the exact state before this message.
-        if delegation.is_none() {
+        // Only enabled for agents supported by the rollback engine.
+        let checkpoint_agent = state_arc.read().await.agent_type;
+        if delegation.is_none()
+            && crate::acp::rollback::supports_rollback_agent(checkpoint_agent)
+        {
             if let Some(cid) = conversation_id_for_status {
                 let target_folder_id = match folder_id {
                     Some(fid) => Some(fid),

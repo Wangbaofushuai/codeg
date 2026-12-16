@@ -149,7 +149,7 @@ INSTA_UPDATE=auto cargo test --features test-utils                     # 根包�
 - **新增核心模块**：
   - **对话与工作区回退**：
     - 后端快照引擎：`src-tauri/crates/codeg-acp/src/acp/checkpoint.rs`（基于 `$CODEG_DATA_DIR/checkpoints/` 独立影子裸 Git 仓库，不污染目标项目 `.git`；同时自动排除并过滤所有智能体外部资源目录如 `.agents/`、`.opencode/`、`.claude/`、`.grok/`、`.gemini/` 等以及 `.mcp.json`、`opencode.json` 等外部配置文件，确保回退只还原业务代码、资源与项目文档，绝不误删用户配置的 Skill / 插件 / MCP）
-    - 后端回退协调器：`src-tauri/crates/codeg-acp/src/acp/rollback.rs`（支持 Claude Code / Codex 原生 `_session/rewind`、OpenCode SQLite 截断、Grok JSONL 截断、Antigravity SQLite `steps` 截断、以及任意 Agent 的第 1 条消息归零回退与独立工作区回退）
+    - 后端回退协调器：`src-tauri/crates/codeg-acp/src/acp/rollback.rs`（当前仅对 `ClaudeCode` 与 `Antigravity` 开放：`supports_rollback_agent` + 前后端与快照采集统一门控；Claude Code 支持原生 `_session/rewind` 及实时轮次 `agent_message_id` 持久化兜底补全，Antigravity 支持 SQLite `steps` 可见用户输入精确截断 + WAL checkpoint，且两者均支持第 1 条消息归零回退与独立工作区回退）
     - 数据库表与服务：`workspace_checkpoint`（迁移 `src-tauri/crates/codeg-db-schema/src/db/migration/m20261216_000001_workspace_checkpoint.rs`、`codeg-core/src/db/mod.rs` 内含 Fork 旧迁移名自动兼容清理）、`codeg-db-schema/src/db/entities/workspace_checkpoint.rs`、`codeg-core/src/db/service/workspace_checkpoint_service.rs`
     - 命令与 HTTP 端点：`conversation_rollback_preview`、`conversation_rollback_execute`（注册于 `src-tauri/src/invoke_handler.rs` 与 Axum 路由）
     - 前端 UI：消息旁回退按钮（`src/components/message/message-list-view.tsx`）与回退确认弹窗（`src/components/message/rollback-dialog.tsx`），支持「对话 + 工作区 / 仅对话 / 仅工作区」、变更文件预览及原消息回填输入框。
