@@ -149,6 +149,7 @@ async fn check_conversation_rollback_support(
     }
 }
 
+#[codeg_macros::boxed_async]
 pub async fn preview_rollback_core(
     db: &AppDatabase,
     manager: &ConnectionManager,
@@ -229,6 +230,7 @@ pub async fn preview_rollback_core(
     })
 }
 
+#[codeg_macros::boxed_async]
 pub async fn execute_rollback_core(
     db: &AppDatabase,
     emitter: &EventEmitter,

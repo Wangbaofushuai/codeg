@@ -3028,7 +3028,7 @@ impl ConnectionManager {
                 };
                 if let (Some(fid), Some(ws_path)) = (target_folder_id, ws_path_opt) {
                     if ws_path.is_dir() {
-                        let turn_index = match crate::commands::conversations::get_folder_conversation_with_text(
+                        let turn_index = match crate::commands::conversation_ops::get_folder_conversation_with_text(
                             &db.conn,
                             cid,
                             crate::parsers::codex::CodexText::Display,
