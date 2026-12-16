@@ -151,7 +151,7 @@ fn resolve_claude_agent_message_id_from_turns(
 
     let wanted = workspace_checkpoint_service::normalize_preview(prompt_text);
     if !wanted.is_empty() {
-        let mut best: Option<(String, usize)> = None;
+        let mut best: Option<(&str, usize)> = None;
         for (idx, turn) in user_turns.iter().enumerate() {
             let Some(id) = turn
                 .agent_message_id
@@ -167,12 +167,12 @@ fn resolve_claude_agent_message_id_from_turns(
             {
                 let dist = idx.abs_diff(turn_index);
                 if best.is_none_or(|(_, best_dist)| dist < best_dist) {
-                    best = Some((id.to_string(), dist));
+                    best = Some((id, dist));
                 }
             }
         }
         if let Some((id, _)) = best {
-            return Some(id);
+            return Some(id.to_string());
         }
     }
 
