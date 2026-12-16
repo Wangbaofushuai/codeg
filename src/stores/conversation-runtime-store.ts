@@ -5,7 +5,12 @@ import type {
   LiveMessage,
   ToolCallInfo,
 } from "@/contexts/acp-connections-context"
-import { getFolderConversation, getFolderConversationTurns } from "@/lib/api"
+import {
+  acpGetPromptOriginal,
+  getFolderConversation,
+  getFolderConversationTurns,
+} from "@/lib/api"
+import type { InstanceId } from "@/lib/extensions/types.gen"
 import { registerBackendScopedStoreReset } from "@/stores/backend-scoped-store-reset"
 import type {
   AgentExecutionStats,
@@ -13,8 +18,10 @@ import type {
   ContentBlock,
   ConversationTurnsPage,
   DbConversationDetail,
+  FeedbackRewrite,
   MessageTurn,
   PlanEntryInfo,
+  PromptOriginal,
   SessionStats,
   ToolCallStatus,
   TurnUsage,
@@ -45,6 +52,7 @@ import {
   parseBackgroundTaskMarker,
 } from "@/lib/background-agent"
 import { imageCardLabel, imageCardText } from "@/lib/image-tool-label"
+import { isContextCompactionMeta } from "@/lib/context-compaction"
 
 /**
  * Conversation-runtime shared state as a Zustand store — the per-conversation
@@ -299,6 +307,50 @@ export interface ConversationRuntimeSession {
    *  the time it got there). They stay on screen as before; an edit does not
    *  wait on them (`handleEditUserTurn`). */
   unsentOptimisticIds?: string[]
+  /** The extension that sent each prompt an extension sent (plan deltas D4),
+   *  by the prompt's message id. Live only. */
+  promptSenders?: ReadonlyMap<string, InstanceId>
+  /** The send id of each prompt an extension rewrote, by its message id
+   *  (plan §7.3 "display"). A reloaded turn carries its own (`send_id`). */
+  promptSendIds?: ReadonlyMap<string, string>
+  /** What is known of each rewritten prompt, by send id. */
+  promptRewrites?: ReadonlyMap<string, PromptRewriteRecord>
+}
+
+/** A prompt an extension rewrote, as this session knows it. */
+export interface PromptRewriteRecord {
+  /** The extensions that rewrote it, in chain order; empty while unknown. */
+  extensions: InstanceId[]
+  /** What the user sent: `undefined` until asked for, `null` when Codeg
+   *  holds no original for it (`acp_get_prompt_original` answered nothing). */
+  original?: string | null
+}
+
+/** What a `user_message` / `prompt_rewritten` echo says about where its
+ *  prompt came from and what happened to it (`appendViewerUserTurn`). */
+export interface ViewerUserTurnMarks {
+  /** Sent by this extension (`user_message.origin`, plan deltas D4). */
+  sentBy?: InstanceId | null
+  /** Rewritten by extensions (`prompt_rewritten`): the echo's blocks are the
+   *  approved display copy, which takes the place of the optimistic copy. */
+  rewrite?: { sendId: string; extensions: InstanceId[] } | null
+  /** The echo of a held prompt this client sent by its handle: the backend
+   *  may have admitted its original afresh, so the echo's blocks — what was
+   *  actually sent — take the place of the display copy shown meanwhile. */
+  replacesCopy?: boolean
+}
+
+/** The extension traces a user turn shows (`promptExtensionMarkOf`). */
+export interface PromptExtensionMark {
+  /** The extension that sent the prompt. */
+  sentBy: InstanceId | null
+  /** The extensions that rewrote it; `null` when it was not rewritten, or
+   *  when the rewrite cannot be found again (nothing is guessed). */
+  rewrittenBy: InstanceId[] | null
+  /** Its send id, to ask for the original by. */
+  sendId: string | null
+  /** The original, when it was asked for (see `PromptRewriteRecord`). */
+  original: string | null | undefined
 }
 
 interface ConversationRuntimeState {
@@ -461,6 +513,10 @@ type Action =
       type: "REMOVE_OPTIMISTIC_TURN"
       conversationId: number
       id: string
+      /** Also out of `localTurns`: a prompt the backend did not take (an
+       *  extension refused or held it) whose copy a turn completing
+       *  meanwhile (another client's) already promoted. */
+      alsoPromoted?: boolean
     }
   | {
       type: "TRUNCATE_AT_TURN"
@@ -486,6 +542,24 @@ type Action =
       type: "APPEND_VIEWER_USER_TURN"
       conversationId: number
       turn: MessageTurn
+      /** Extension traces the echo carries; absent on every echo before
+       *  extensions, which the reducer handles exactly as it always did. */
+      marks?: ViewerUserTurnMarks
+    }
+  | {
+      // `acp_get_prompt_original`'s answer for a rewritten prompt.
+      type: "SET_PROMPT_ORIGINAL"
+      conversationId: number
+      sendId: string
+      original: PromptOriginal | null
+    }
+  | {
+      // A mid-turn note an extension rewrote, steered into the running turn:
+      // its mark, on the user turn the live message shows it as.
+      type: "SET_STEER_REWRITE"
+      conversationId: number
+      noteId: string
+      rewrite: FeedbackRewrite
     }
   | {
       type: "SET_LIVE_MESSAGE"
@@ -776,6 +850,9 @@ interface BuiltStreamingTurns {
 interface StreamingGroup {
   role: "assistant" | "user" | "system"
   blocks: MessageTurn["blocks"]
+  /** Overrides the positional id: a mid-turn steered message is the turn
+   *  `steeredTurnId` names, so its extension mark can find it. */
+  id?: string
   /**
    * Overrides the live message's start for this group. Only a `user` group sets
    * it, to the instant the message was actually sent (the note's `created_at`)
@@ -1139,6 +1216,12 @@ function mainProseContinuations(
 /** Prefix of every turn id minted from a live message below. */
 const LIVE_TURN_ID_PREFIX = "live-"
 
+/** The id of the user turn a live message shows mid-turn note `noteId` as
+ *  (a native steer), in runtime session `conversationId`. */
+export function steeredTurnId(conversationId: number, noteId: string): string {
+  return `${LIVE_TURN_ID_PREFIX}${conversationId}-steer-${noteId}`
+}
+
 /**
  * True for a turn this client streamed itself, which therefore has no name in
  * the agent's transcript yet. The backend cannot resolve such an id against its
@@ -1421,6 +1504,7 @@ export function buildStreamingTurnsFromLiveMessage(
     if (block.type === "steering") {
       groups.push({
         role: "user",
+        id: steeredTurnId(conversationId, block.id),
         // `blocks` is what the user actually sent and wins whenever it is
         // there; `text` is the composer's display form, which collapses
         // attachments into words, so falling back to it for a draft that had
@@ -1715,9 +1799,10 @@ export function buildStreamingTurnsFromLiveMessage(
     .filter((group) => group.blocks.length > 0)
     .map((group, i) => ({
       id:
-        i === 0
+        group.id ??
+        (i === 0
           ? `${LIVE_TURN_ID_PREFIX}${conversationId}-${liveMessage.id}`
-          : `${LIVE_TURN_ID_PREFIX}${conversationId}-${liveMessage.id}-${i}`,
+          : `${LIVE_TURN_ID_PREFIX}${conversationId}-${liveMessage.id}-${i}`),
       role: group.role,
       blocks: group.blocks,
       timestamp: group.timestamp ?? timestamp,
@@ -2030,7 +2115,9 @@ function alignRoundStats(
  * does: a parse that has not caught up with the newest round leaves that round
  * unpatched for the caller's retry rather than handing it an earlier reply's
  * stats, which first-write-wins would lock in, and rounds the parse holds
- * beyond the tab's are simply not this batch's yet. From the END when the
+ * beyond the tab's are simply not this batch's yet; a round of the tab's the
+ * agent never wrote down pairs with nothing (`pairRoundsFromStart`). From the
+ * END when the
  * parse may hold more at its front and holds more rounds than the tab: the
  * sub-agent adopt path's reply has no prompt on this side while the parse is
  * the child's whole transcript, so the parse's leading rounds fold into local
@@ -2066,8 +2153,8 @@ export function computeTurnMetadataPatches(params: {
    * the reply that just completed has reached disk — or the line closing the
    * failed round that just ended (see `parseHoldsTheLatestRound`). Agents
    * append the user prompt before the reply, so a trailing USER turn is the
-   * transcript telling us it is still behind. Only `source_turn_id` consults
-   * this; a stats round the parse does not hold yet simply stays unpatched.
+   * transcript telling us it is still behind. Only the names consult this; a
+   * stats round the parse does not hold yet simply stays unpatched.
    */
   parseEndsWithAssistant: boolean
 }): TurnMetadataPatch[] {
@@ -2079,82 +2166,113 @@ export function computeTurnMetadataPatches(params: {
     )
   )
 
-  const stats = new Map<number, TurnStatsPatch>()
   const localRounds = assistantTurnRounds(localTurns)
-  const parsedRounds = assistantTurnRounds(sessionTurns).map((round) =>
+  const parsedRoundIndices = assistantTurnRounds(sessionTurns)
+  const parsedRounds = parsedRoundIndices.map((round) =>
     round.map((index) => sessionTurns[index])
   )
   const surplus = parsedRounds.length - localRounds.length
   const fromEnd = !params.parseOpensAtBatch && surplus > 0
-  // Whether every round holds as many parsed sub-turns as local ones — the
-  // naming gate below needs it on top of the flat count.
-  let everyRoundLinesUp = true
+  const pairing = fromEnd
+    ? null
+    : pairRoundsFromStart(localTurns, sessionTurns, params.parseOpensAtBatch)
+
+  const stats = new Map<number, TurnStatsPatch>()
   localRounds.forEach((localRound, r) => {
-    const parsedRound = fromEnd
-      ? r === 0
-        ? parsedRounds.slice(0, surplus + 1).flat()
-        : parsedRounds[r + surplus]
-      : (parsedRounds[r] ?? [])
-    if (parsedRound.length !== localRound.length) everyRoundLinesUp = false
+    let parsedRound: readonly MessageTurn[]
+    if (pairing === null) {
+      parsedRound =
+        r === 0
+          ? parsedRounds.slice(0, surplus + 1).flat()
+          : parsedRounds[r + surplus]
+    } else {
+      const p = pairing.parsedRoundOf[r]
+      parsedRound = p < 0 ? [] : (parsedRounds[p] ?? [])
+    }
     alignRoundStats(localRound, parsedRound, stats)
   })
 
-  // The parser's name for each turn. Naming a turn is a POSITION claim, and
-  // counts alone can never establish one: a parser sub-turn split (surplus)
-  // and a transcript that hasn't flushed the newest reply yet (deficit) can
-  // cancel to any value including zero. Get identity from the transcript's
-  // shape instead, in two steps.
+  // The parser's name for each turn. Naming a turn is a POSITION claim — a
+  // fork from it keeps everything up to and including that record — so a name
+  // is placed only where the pairing says which reply it is AND the record
+  // says the reply is whole:
   //
-  // 1. `parseEndsWithAssistant` says the reply that just completed is on
-  //    disk. Agents write the user prompt before the reply, so a trailing
-  //    USER turn means the parse is behind and NOTHING here can be placed —
-  //    locals [A,B] against parsed [A1,A2,A3] (A split three ways, B not
-  //    flushed) would otherwise call B the tail and name it "A3", forking at
-  //    A. The sync retries, so refusing costs a round, not the feature.
-  // 2. The parse holding exactly as many assistant turns as this session
-  //    streamed — in EVERY round, not just in total — is then the only shape
-  //    where each position is provably the same reply. A surplus is NOT
-  //    necessarily a sub-turn split the roll-in can attribute: it is equally
-  //    a turn this client never streamed (a Claude async sub-agent's
-  //    out-of-turn reply, a co-controlling client's prompt), and nothing here
-  //    can tell the two apart. Allowing the tail through on a surplus looked
-  //    safe and is not — locals [B] against parsed [B,C] names B with C's id.
-  //    Nor is the total enough on its own: a reply the parser split finer and
-  //    one the live stream split finer cancel out, and the straight-across
-  //    mapping then names the first reply's last turn after a sub-turn of the
-  //    second.
+  // 1. The rounds pair up for certain (`pairing.proven`, see
+  //    `pairRoundsFromStart`). A pairing that had to guess (from the end, or
+  //    around a repeated prompt) names nothing.
+  // 2. The parsed round is CLOSED: a later prompt follows it in the
+  //    transcript (agents write a round's records before the next prompt).
+  //    Names are first-write-wins, so nothing weaker will do: a transcript
+  //    that merely ends on a reply may hold only part of it. The round the
+  //    tab ended on is the thread's tail, where an unnamed reply forks at the
+  //    right place anyway; the next round's sync names it. So is a reply
+  //    followed only by rounds the agent never wrote down (a command it
+  //    answered itself): it is named once a prompt the agent records follows.
   //
-  // The name is the matched sub-turn's, never the first of a rolled-in group:
-  // the stats are summed across the group, but a fork point is a position,
-  // and "keep everything up to and including this reply" means its last
-  // sub-turn. Unnamed simply means "fork from here" on that turn degrades to a
-  // tail fork, the feature's documented fallback. Turns are normally named by
-  // the sync that runs right after they complete, when the parse is 1:1; they
-  // go unnamed when that sync was cancelled by the next reply landing inside
-  // its 1.5s delay, or when a split/out-of-turn record leaves a surplus
-  // standing for the rest of the session. That is the accepted price: a fork
-  // one message off is worse than a fork at the tail, because only one of
-  // them is visible to the person who clicked.
-  const localAssistantIndices: number[] = []
-  localTurns.forEach((turn, index) => {
-    if (turn.role === "assistant") localAssistantIndices.push(index)
-  })
-  const sessionAssistantTurns = sessionTurns.filter(
-    (turn) => turn.role === "assistant"
-  )
-  const idIsPlaceable =
-    params.parseEndsWithAssistant &&
-    everyRoundLinesUp &&
-    sessionAssistantTurns.length === localAssistantIndices.length
-
+  // The live stream and the parser split a reply into sub-turns by different
+  // rules, so their counts rarely agree, and requiring them to (as this once
+  // did) left a tab's replies unnamed for good: "fork from here" greyed out
+  // and "edit" missing until the conversation was reopened. A name is needed
+  // only where the thread offers a fork: the last turn of each run of a
+  // reply's turns (the thread merges a run into one message), not counting a
+  // compaction record that ends it (drawn as a divider of its own). It takes
+  // the last such record of the same run on disk — where a reopened
+  // conversation forks from that message. Runs are what a failed attempt's
+  // line splits a round into; where the two sides hold different numbers of
+  // runs, only the round's last run is named.
   const patches: TurnMetadataPatch[] = []
-  localAssistantIndices.forEach((index, i) => {
+  const names = new Map<number, string>()
+  const userNames: { index: number; parsed: MessageTurn }[] = []
+  if (pairing?.proven) {
+    const localUsers = turnsOfRole(localTurns, "user")
+    const parsedUsers = turnsOfRole(sessionTurns, "user")
+    const localRuns = replyRunsPerRound(localTurns)
+    const parsedRuns = replyRunsPerRound(sessionTurns)
+    const lastParsedRound = parsedRounds.length - 1
+    localRounds.forEach((_, r) => {
+      const p = pairing.parsedRoundOf[r]
+      if (p < 0) return
+      // Agents write a round's records before the next prompt, so a parsed
+      // prompt after this round is what proves the round whole on disk.
+      const closed = p < lastParsedRound
+      if (closed) {
+        const ours = localRuns[r] ?? []
+        const theirs = parsedRuns[p] ?? []
+        const pairs: [number[], number[]][] =
+          ours.length === theirs.length
+            ? ours.map((run, i) => [run, theirs[i]])
+            : ours.length > 0 && theirs.length > 0
+              ? [[ours[ours.length - 1], theirs[theirs.length - 1]]]
+              : []
+        for (const [localRun, parsedRun] of pairs) {
+          const at = lastForkablePosition(localTurns, localRun)
+          const to = lastForkablePosition(sessionTurns, parsedRun)
+          if (at !== null && to !== null) names.set(at, sessionTurns[to].id)
+        }
+      }
+      // A user turn's agent id is what "edit and resend" cuts the agent's
+      // session at, so a wrong one cuts the conversation somewhere the user
+      // did not point: placed only on a parse cut at the batch, on a prompt
+      // that paired by its very text, once its reply is on disk.
+      if (r === 0 || !params.parseOpensAtBatch || !pairing.byText[r]) return
+      const replyOnDisk =
+        closed || (p === lastParsedRound && params.parseEndsWithAssistant)
+      const localUser = localUsers[r - 1]
+      const parsedUser = parsedUsers[p - 1]
+      if (replyOnDisk && localUser !== undefined && parsedUser !== undefined) {
+        userNames.push({ index: localUser, parsed: sessionTurns[parsedUser] })
+      }
+    })
+  }
+
+  localTurns.forEach((turn, index) => {
+    if (turn.role !== "assistant") return
     const turnStats = stats.get(index)
-    const sourceTurnId = idIsPlaceable ? sessionAssistantTurns[i].id : undefined
+    const sourceTurnId = names.get(index)
     // `source_turn_id` counts as something worth emitting on its own: a turn
     // the parser recorded with no stats at all (a plain codex reply carries no
-    // per-turn usage) still needs its name, or "fork from here" on it silently
-    // degrades to a tail fork.
+    // per-turn usage) still needs its name, or "fork from here" on it stays
+    // greyed out.
     if (
       !turnStats?.usage &&
       !turnStats?.duration_ms &&
@@ -2174,56 +2292,209 @@ export function computeTurnMetadataPatches(params: {
     })
   })
 
-  // A user turn's agent id is what "edit and resend" cuts the agent's session
-  // at, so a wrong one cuts the conversation somewhere the user did not point.
-  // It is placed only where the parse opens exactly where this batch does and
-  // holds the very prompts this session sent — as many, and each one's text
-  // matching — once the reply that closes the batch is on disk. Anything less
-  // (a parse still behind, a prompt the parser merged with an identical one, a
-  // prompt from another client) leaves every one unnamed: the message offers
-  // no edit until the conversation is reopened, which beats an edit that cuts
-  // one message off.
-  const localUserIndices: number[] = []
-  localTurns.forEach((turn, index) => {
-    if (turn.role === "user") localUserIndices.push(index)
-  })
-  const sessionUserTurns = sessionTurns.filter((turn) => turn.role === "user")
-  // On top of the replies' own gate (`idIsPlaceable`: every round lines up,
-  // as many replies on both sides), so a parse that dropped one prompt and
-  // kept its reply — a repeated message deduped by the parser — cannot pair
-  // the remaining prompts one round off.
-  //
-  // And the batch's user and system turns have to come in the same order on
-  // both sides (reply sub-turns are split by different rules and are not
-  // compared): a failed attempt's error line the parse holds and the tab does
-  // not means the two are not the same prompts, whatever their text says.
-  const nonReplyRoles = (turns: readonly MessageTurn[]) =>
-    turns
-      .filter((turn) => turn.role !== "assistant")
-      .map((turn) => turn.role)
-      .join(",")
-  const usersArePlaceable =
-    idIsPlaceable &&
-    params.parseOpensAtBatch &&
-    nonReplyRoles(sessionTurns) === nonReplyRoles(localTurns) &&
-    sessionUserTurns.length === localUserIndices.length &&
-    localUserIndices.every(
-      (index, i) =>
-        userTurnText(localTurns[index]) === userTurnText(sessionUserTurns[i])
-    )
-  if (usersArePlaceable) {
-    localUserIndices.forEach((index, i) => {
-      const parsed = sessionUserTurns[i]
-      if (!parsed.agent_message_id) return
-      patches.push({
-        index,
-        source_turn_id: parsed.id,
-        agent_message_id: parsed.agent_message_id,
-      })
+  for (const { index, parsed } of userNames) {
+    if (!parsed.agent_message_id) continue
+    patches.push({
+      index,
+      source_turn_id: parsed.id,
+      agent_message_id: parsed.agent_message_id,
     })
   }
 
   return patches
+}
+
+/** Positions of `turns` with this role, in order. */
+function turnsOfRole(
+  turns: readonly MessageTurn[],
+  role: MessageTurn["role"]
+): number[] {
+  const out: number[] = []
+  turns.forEach((turn, index) => {
+    if (turn.role === role) out.push(index)
+  })
+  return out
+}
+
+/**
+ * Each round's runs of reply turns, as positions into `turns`: rounds as
+ * `assistantTurnRounds` cuts them, each split again where a failed attempt's
+ * line (a `system` turn) sits between its replies. Empty runs are left out.
+ */
+function replyRunsPerRound(turns: readonly MessageTurn[]): number[][][] {
+  const rounds: number[][][] = [[[]]]
+  turns.forEach((turn, index) => {
+    const round = rounds[rounds.length - 1]
+    if (turn.role === "user") rounds.push([[]])
+    else if (turn.role === "system") round.push([])
+    else if (turn.role === "assistant") round[round.length - 1].push(index)
+  })
+  return rounds.map((round) => round.filter((run) => run.length > 0))
+}
+
+/** A reply turn that is nothing but a context compaction, which the thread
+ *  draws as a divider of its own when it ends a run (`hoistedCompaction`). */
+function isCompactionOnlyTurn(turn: MessageTurn): boolean {
+  let compaction = false
+  for (const block of turn.blocks) {
+    if (block.type === "text" && block.text.trim().length === 0) continue
+    if (block.type === "tool_result") continue
+    if (
+      block.type !== "tool_use" ||
+      compaction ||
+      !isContextCompactionMeta(block.meta)
+    ) {
+      return false
+    }
+    compaction = true
+  }
+  return compaction
+}
+
+/** The run's last turn the thread offers a fork from: its last turn, passing
+ *  over compaction-only turns that end it. `null` when it is only those. */
+function lastForkablePosition(
+  turns: readonly MessageTurn[],
+  run: readonly number[]
+): number | null {
+  for (let i = run.length - 1; i >= 0; i--) {
+    if (!isCompactionOnlyTurn(turns[run[i]])) return run[i]
+  }
+  return null
+}
+
+/** How many failed-round lines each round of `turns` holds, round by round
+ *  as `assistantTurnRounds` counts them. */
+function systemTurnsPerRound(turns: readonly MessageTurn[]): number[] {
+  const counts = [0]
+  for (const turn of turns) {
+    if (turn.role === "user") counts.push(0)
+    else if (turn.role === "system") counts[counts.length - 1] += 1
+  }
+  return counts
+}
+
+/**
+ * Which parsed round each local round is, pairing from the START, for a
+ * parse that holds no extra rounds at its front.
+ *
+ * Prompts of the same text anchor the pairing, as many as can pair in order
+ * (a longest common subsequence). The prompts left over between anchors are
+ * ones the parser records in other words (an image-only prompt, say), or ones
+ * one side has no record of: a command the agent answered itself and never
+ * wrote down (Antigravity's `/usage`, Kiro's text commands), a prompt the
+ * transcript has not reached yet, another client's. They pair by position
+ * only where position can tell: between two anchors when both sides hold as
+ * many; before the first anchor or after the last only one to one (more on
+ * each side, and an unwritten command beside another client's prompt reads
+ * the same as two reworded prompts); and, with no anchor at all, when both
+ * sides hold as many — every prompt reworded, as rounds always paired before
+ * there was text to go by. Leftovers before the first anchor pair only when
+ * the parse is known to open at the batch (`opensAtBatch`): otherwise history
+ * it still holds could stand in for them. A round that pairs with nothing
+ * takes no reply's stats.
+ *
+ * A repeated text with a copy that is not an anchor, on either side, makes the
+ * whole pairing a guess — codex drops a prompt repeated within two minutes,
+ * so which copy is on disk no text says — and then only the anchors pair, and
+ * nothing is `proven`.
+ *
+ * `proven`: the pairing says which reply is which for certain — no such
+ * repeat, and each pair holds as many failed-attempt lines on both sides.
+ * Names need it; stats do not. `byText`: per local round, whether it paired
+ * on its prompt's very text, which a user turn's rewind point needs on top.
+ */
+function pairRoundsFromStart(
+  localTurns: readonly MessageTurn[],
+  sessionTurns: readonly MessageTurn[],
+  opensAtBatch: boolean
+): { parsedRoundOf: number[]; byText: boolean[]; proven: boolean } {
+  const local = turnsOfRole(localTurns, "user").map((index) =>
+    userTurnText(localTurns[index])
+  )
+  const parsed = turnsOfRole(sessionTurns, "user").map((index) =>
+    userTurnText(sessionTurns[index])
+  )
+  const n = local.length
+  const m = parsed.length
+  // lcs[i][j]: how many prompts of local[i..] and parsed[j..] pair by text.
+  const lcs: number[][] = Array.from({ length: n + 1 }, () =>
+    new Array<number>(m + 1).fill(0)
+  )
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i][j] =
+        local[i] === parsed[j]
+          ? lcs[i + 1][j + 1] + 1
+          : Math.max(lcs[i + 1][j], lcs[i][j + 1])
+    }
+  }
+  const anchors: [number, number][] = []
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (local[i] === parsed[j] && lcs[i][j] === lcs[i + 1][j + 1] + 1) {
+      anchors.push([i, j])
+      i += 1
+      j += 1
+    } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
+      i += 1
+    } else {
+      j += 1
+    }
+  }
+
+  // A repeated text pairs for certain only when every copy of it, on both
+  // sides, is an anchor.
+  const anchoredLocal = new Set(anchors.map(([i]) => i))
+  const anchoredParsed = new Set(anchors.map(([, j]) => j))
+  const repeated = (texts: readonly string[], text: string) =>
+    texts.indexOf(text) !== texts.lastIndexOf(text)
+  const unanchoredRepeat = (
+    texts: readonly string[],
+    anchored: ReadonlySet<number>
+  ) =>
+    texts.some(
+      (text, k) =>
+        !anchored.has(k) && (repeated(local, text) || repeated(parsed, text))
+    )
+  const repeatsDisagree =
+    unanchoredRepeat(local, anchoredLocal) ||
+    unanchoredRepeat(parsed, anchoredParsed)
+
+  // Prompt k of the tab is local round k + 1; the same for the parse.
+  const parsedRoundOf = new Array<number>(n + 1).fill(-1)
+  const byText = new Array<boolean>(n + 1).fill(false)
+  parsedRoundOf[0] = 0
+  let prevI = -1
+  let prevJ = -1
+  for (const [ai, aj] of [...anchors, [n, m] as [number, number]]) {
+    const gap = ai - prevI - 1
+    const leading = prevI < 0 && prevJ < 0
+    const trailing = ai === n && aj === m
+    const fills =
+      !repeatsDisagree &&
+      gap > 0 &&
+      gap === aj - prevJ - 1 &&
+      (!leading || opensAtBatch) &&
+      (anchors.length === 0 || (!leading && !trailing) || gap === 1)
+    if (fills) {
+      for (let k = 1; k <= gap; k++) {
+        parsedRoundOf[prevI + k + 1] = prevJ + k + 1
+      }
+    }
+    if (ai < n) {
+      parsedRoundOf[ai + 1] = aj + 1
+      byText[ai + 1] = true
+    }
+    prevI = ai
+    prevJ = aj
+  }
+
+  const localSystems = systemTurnsPerRound(localTurns)
+  const parsedSystems = systemTurnsPerRound(sessionTurns)
+  const proven =
+    !repeatsDisagree &&
+    parsedRoundOf.every((p, r) => p < 0 || localSystems[r] === parsedSystems[p])
+  return { parsedRoundOf, byText, proven }
 }
 
 /** A user turn's text as the rewind compares it (`user_turn_text` in
@@ -2295,6 +2566,155 @@ function userTurnContentKey(turn: MessageTurn): string {
       }
     })
   )
+}
+
+function sameInstanceIds(
+  a: readonly InstanceId[],
+  b: readonly InstanceId[]
+): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i])
+}
+
+/**
+ * `session` with the extension traces of prompt `messageId` recorded; the
+ * very same object when they add nothing (so an echo repeated changes
+ * nothing).
+ */
+function withPromptMarks(
+  session: ConversationRuntimeSession,
+  messageId: string,
+  marks: ViewerUserTurnMarks | undefined
+): ConversationRuntimeSession {
+  if (!marks) return session
+  let next = session
+  const sentBy = marks.sentBy
+  if (sentBy && session.promptSenders?.get(messageId) !== sentBy) {
+    const senders = new Map<string, InstanceId>(session.promptSenders ?? [])
+    senders.set(messageId, sentBy)
+    next = { ...next, promptSenders: senders }
+  }
+  const rewrite = marks.rewrite
+  if (rewrite) {
+    if (session.promptSendIds?.get(messageId) !== rewrite.sendId) {
+      const sendIds = new Map<string, string>(session.promptSendIds ?? [])
+      sendIds.set(messageId, rewrite.sendId)
+      next = { ...next, promptSendIds: sendIds }
+    }
+    const known = session.promptRewrites?.get(rewrite.sendId)
+    if (!known || !sameInstanceIds(known.extensions, rewrite.extensions)) {
+      const rewrites = new Map<string, PromptRewriteRecord>(
+        session.promptRewrites ?? []
+      )
+      rewrites.set(rewrite.sendId, {
+        ...known,
+        extensions: rewrite.extensions,
+      })
+      next = { ...next, promptRewrites: rewrites }
+    }
+  }
+  return next
+}
+
+/**
+ * Show `blocks` (a rewritten prompt's approved display copy) in place of the
+ * live copy of user turn `id` (plan deltas D46). Only the turns this client
+ * holds in memory: a persisted turn already is what the agent got. The very
+ * same object when nothing differs.
+ */
+function withRewrittenUserTurn(
+  session: ConversationRuntimeSession,
+  id: string,
+  blocks: ContentBlock[]
+): ConversationRuntimeSession {
+  const key = userTurnContentKey({ id, role: "user", blocks, timestamp: "" })
+  const swap = (turns: MessageTurn[]): MessageTurn[] => {
+    let changed = false
+    const next = turns.map((turn) => {
+      if (turn.id !== id || turn.role !== "user") return turn
+      if (userTurnContentKey(turn) === key) return turn
+      changed = true
+      return { ...turn, blocks }
+    })
+    return changed ? next : turns
+  }
+  const optimisticTurns = swap(session.optimisticTurns)
+  const localTurns = swap(session.localTurns)
+  if (
+    optimisticTurns === session.optimisticTurns &&
+    localTurns === session.localTurns
+  ) {
+    return session
+  }
+  return { ...session, optimisticTurns, localTurns }
+}
+
+/** What the copies of the user turn `turnId` held by a runtime session say
+ *  about extensions. The same turn can be held twice — the persisted copy
+ *  the timeline shows and a same-id optimistic one — and only the persisted
+ *  copy carries what the history kept (its send id, appended text), so each
+ *  field comes from the first copy that has it, persisted first. */
+export function userTurnExtensionFieldsOf(
+  session:
+    | Pick<
+        ConversationRuntimeSession,
+        "detail" | "localTurns" | "optimisticTurns"
+      >
+    | null
+    | undefined,
+  turnId: string
+): {
+  sendId: string | null
+  appended: MessageTurn["extension_appended"]
+} {
+  if (!session) return { sendId: null, appended: undefined }
+  const isIt = (turn: MessageTurn) => turn.id === turnId && turn.role === "user"
+  const copies = [
+    session.detail?.turns.find(isIt),
+    session.localTurns.find(isIt),
+    session.optimisticTurns.find(isIt),
+  ]
+  let sendId: string | null = null
+  let appended: MessageTurn["extension_appended"] = undefined
+  for (const turn of copies) {
+    if (!turn) continue
+    sendId ??= turn.send_id ?? null
+    if (!appended?.length && turn.extension_appended?.length) {
+      appended = turn.extension_appended
+    }
+  }
+  return { sendId, appended }
+}
+
+/**
+ * The extension traces of a user turn: the extension that sent it (live
+ * only), and the extensions that rewrote it — by the send id the reloaded
+ * turn carries, else by the one its live echo named. A rewrite whose
+ * extensions are not known (an original Codeg cannot find) shows no mark.
+ * `null` when there is nothing to show.
+ */
+export function promptExtensionMarkOf(
+  session:
+    | Pick<
+        ConversationRuntimeSession,
+        "promptSenders" | "promptSendIds" | "promptRewrites"
+      >
+    | null
+    | undefined,
+  turn: Pick<MessageTurn, "id" | "send_id">
+): PromptExtensionMark | null {
+  if (!session) return null
+  const sentBy = session.promptSenders?.get(turn.id) ?? null
+  const sendId = turn.send_id ?? session.promptSendIds?.get(turn.id) ?? null
+  const record = sendId ? session.promptRewrites?.get(sendId) : undefined
+  const rewrittenBy =
+    record && record.extensions.length > 0 ? record.extensions : null
+  if (!sentBy && !rewrittenBy) return null
+  return {
+    sentBy,
+    rewrittenBy,
+    sendId: rewrittenBy ? sendId : null,
+    original: rewrittenBy ? record?.original : undefined,
+  }
 }
 
 /**
@@ -3203,10 +3623,27 @@ function reducer(
       const remaining = current.optimisticTurns.filter(
         (t) => t.id !== action.id
       )
+      const promoted = action.alsoPromoted
+        ? current.localTurns.filter(
+            (t) => !(t.id === action.id && t.role === "user")
+          )
+        : current.localTurns
+      const removedOptimistic =
+        remaining.length !== current.optimisticTurns.length
       // Not found → no-op (avoid a needless re-render / identity change).
-      if (remaining.length === current.optimisticTurns.length) return state
+      if (!removedOptimistic && promoted.length === current.localTurns.length)
+        return state
+      if (!removedOptimistic) {
+        return updateSessionInState(state, action.conversationId, (s) => ({
+          ...s,
+          localTurns: promoted,
+        }))
+      }
       return updateSessionInState(state, action.conversationId, (s) => ({
         ...s,
+        ...(promoted.length !== current.localTurns.length
+          ? { localTurns: promoted }
+          : {}),
         optimisticTurns: remaining,
         unsentOptimisticIds: s.unsentOptimisticIds?.filter(
           (id) => id !== action.id
@@ -3243,6 +3680,22 @@ function reducer(
               batchBoundaryIndex: capture.boundaryIndex,
               batchBoundaryPrefixHash: capture.boundaryHash,
             }))
+      // An echo that carries extension traces (plan deltas D4, D46) records
+      // them, and a rewrite's display copy takes the place of the copy on
+      // screen. Every other echo goes exactly the way it always did, and a
+      // trace already recorded changes nothing (`captureOnly` again).
+      const marks = action.marks
+      const captureMarked = (
+        marked: ConversationRuntimeSession
+      ): ConversationRuntimeState =>
+        marked === current
+          ? captureOnly()
+          : updateSessionInState(state, action.conversationId, () => ({
+              ...marked,
+              historyAssistantBaseline: capture.baseline,
+              batchBoundaryIndex: capture.boundaryIndex,
+              batchBoundaryPrefixHash: capture.boundaryHash,
+            }))
       // EXACT-id dedup (not a heuristic): the sender's OWN optimistic turn
       // shares this id — the UI threaded its optimistic turn id to the backend,
       // which echoed it as the `user_message` message_id — so the sender drops
@@ -3271,7 +3724,13 @@ function reducer(
         (current.detail?.turns.some((t) => t.id === id && t.role === "user") ??
           false)
       ) {
-        return captureOnly()
+        if (!marks) return captureOnly()
+        const marked = withPromptMarks(current, id, marks)
+        return captureMarked(
+          marks.rewrite || marks.replacesCopy
+            ? withRewrittenUserTurn(marked, id, action.turn.blocks)
+            : marked
+        )
       }
       // CONTENT dedup against persisted history. The exact-id guard above is
       // blind to the prompt once the agent has written it to its JSONL
@@ -3310,7 +3769,7 @@ function reducer(
         lastPersisted?.role === "user" &&
         userTurnContentKey(lastPersisted) === userTurnContentKey(action.turn)
       ) {
-        return captureOnly()
+        return captureMarked(withPromptMarks(current, id, marks))
       }
       // Append as an optimistic turn so it flows through the EXISTING promotion
       // (COMPLETE_TURN → localTurns) and reset-on-fetch machinery, identical to
@@ -3319,11 +3778,67 @@ function reducer(
       // detail fetch should cleanly replace the synthesized turn with persisted
       // truth (awaiting_persist would preserve it and risk a duplicate).
       return updateSessionInState(state, action.conversationId, (s) => ({
-        ...s,
+        ...withPromptMarks(s, id, marks),
         optimisticTurns: [...s.optimisticTurns, action.turn],
         historyAssistantBaseline: capture.baseline,
         batchBoundaryIndex: capture.boundaryIndex,
         batchBoundaryPrefixHash: capture.boundaryHash,
+      }))
+    }
+
+    case "SET_PROMPT_ORIGINAL": {
+      const current = state.byConversationId.get(action.conversationId)
+      if (!current) return state
+      const known = current.promptRewrites?.get(action.sendId)
+      const answer = action.original
+      // The live echo's extensions stand if the answer names none; with no
+      // answer, a reloaded turn stays without extensions — and without a mark.
+      const extensions =
+        answer && answer.extensions.length > 0
+          ? answer.extensions
+          : (known?.extensions ?? [])
+      const original = answer ? answer.original : null
+      if (
+        known &&
+        known.original === original &&
+        sameInstanceIds(known.extensions, extensions)
+      ) {
+        return state
+      }
+      const rewrites = new Map<string, PromptRewriteRecord>(
+        current.promptRewrites ?? []
+      )
+      rewrites.set(action.sendId, { extensions, original })
+      return updateSessionInState(state, action.conversationId, (s) => ({
+        ...s,
+        promptRewrites: rewrites,
+      }))
+    }
+
+    case "SET_STEER_REWRITE": {
+      const current = state.byConversationId.get(action.conversationId)
+      if (!current) return state
+      const turnId = steeredTurnId(action.conversationId, action.noteId)
+      const { send_id: sendId, extensions, original } = action.rewrite
+      const known = current.promptRewrites?.get(sendId)
+      if (
+        current.promptSendIds?.get(turnId) === sendId &&
+        known &&
+        known.original === original &&
+        sameInstanceIds(known.extensions, extensions)
+      ) {
+        return state
+      }
+      const sendIds = new Map<string, string>(current.promptSendIds ?? [])
+      sendIds.set(turnId, sendId)
+      const rewrites = new Map<string, PromptRewriteRecord>(
+        current.promptRewrites ?? []
+      )
+      rewrites.set(sendId, { extensions, original })
+      return updateSessionInState(state, action.conversationId, (s) => ({
+        ...s,
+        promptSendIds: sendIds,
+        promptRewrites: rewrites,
       }))
     }
 
@@ -3640,7 +4155,12 @@ export interface RuntimeActions {
     turn: MessageTurn,
     turnToken: string
   ) => void
-  removeOptimisticTurn: (conversationId: number, id: string) => void
+  /** `opts.alsoPromoted`: see `REMOVE_OPTIMISTIC_TURN`. */
+  removeOptimisticTurn: (
+    conversationId: number,
+    id: string,
+    opts?: { alsoPromoted?: boolean }
+  ) => void
   /** Drop the edited message and every turn after it from the view
    *  (`TRUNCATE_AT_TURN`): what its rewind cut from the agent's session.
    *  Returns whether the message was found to cut at. */
@@ -3658,7 +4178,27 @@ export interface RuntimeActions {
       staleLiveTurnIds: string[]
     }
   ) => boolean
-  appendViewerUserTurn: (conversationId: number, turn: MessageTurn) => void
+  /** A `user_message` / `prompt_rewritten` echo of a prompt; `marks` are
+   *  its extension traces (see `ViewerUserTurnMarks`). */
+  appendViewerUserTurn: (
+    conversationId: number,
+    turn: MessageTurn,
+    marks?: ViewerUserTurnMarks
+  ) => void
+  /**
+   * Ask the backend for the original of rewritten prompt `sendId` ("view
+   * original"; on a reload, also what tells which extensions rewrote it).
+   * Once per send id; a failure leaves it unknown, to ask again later.
+   */
+  loadPromptOriginal: (conversationId: number, sendId: string) => Promise<void>
+  /** A mid-turn note an extension rewrote (`feedback_submitted` with a
+   *  `rewrite`), steered into the running turn: marks the user turn it shows
+   *  as, with the original the note carries (it has no stored one). */
+  noteSteerRewrite: (
+    conversationId: number,
+    noteId: string,
+    rewrite: FeedbackRewrite
+  ) => void
   applyBackgroundActivity: (
     conversationId: number,
     turns: MessageTurn[],
@@ -4791,6 +5331,41 @@ export const useConversationRuntimeStore = create<ConversationRuntimeStore>()((
     return getFolderConversation(fetchId, { tailTurns: TAIL_TURNS_DEFAULT })
   }
 
+  /** `${row id}:${send id}` of each original being asked for. */
+  const promptOriginalRequests = new Set<string>()
+  const loadPromptOriginal = async (
+    conversationId: number,
+    sendId: string
+  ): Promise<void> => {
+    const session = get().byConversationId.get(conversationId)
+    if (!session) return
+    if (session.promptRewrites?.get(sendId)?.original !== undefined) return
+    // The row the original is kept under: a draft's session is keyed by its
+    // virtual id until the row exists.
+    const rowId =
+      session.dbConversationId ?? (conversationId > 0 ? conversationId : null)
+    if (rowId == null) return
+    const key = `${rowId}:${sendId}`
+    if (promptOriginalRequests.has(key)) return
+    promptOriginalRequests.add(key)
+    try {
+      const original = await acpGetPromptOriginal(rowId, sendId)
+      dispatch({
+        type: "SET_PROMPT_ORIGINAL",
+        conversationId,
+        sendId,
+        original: original ?? null,
+      })
+    } catch (error) {
+      console.error(
+        "[ConversationRuntime] load prompt original:",
+        toErrorMessage(error)
+      )
+    } finally {
+      promptOriginalRequests.delete(key)
+    }
+  }
+
   const fetchDetail = (conversationId: number): void => {
     const session = get().byConversationId.get(conversationId)
     if (session?.detail || session?.detailLoading) return
@@ -5408,11 +5983,10 @@ export const useConversationRuntimeStore = create<ConversationRuntimeStore>()((
             // NOTHING at all (no usage, no completion time): the parse either
             // does not hold that reply yet, or holds it UNFINALIZED — deepseek
             // attaches both from the single `turn/end` record, which can land
-            // several frames after the reply's text. That is also the state
-            // that withholds `source_turn_id` from EVERY reply of the batch
-            // (see `idIsPlaceable`), i.e. what leaves the earlier replies'
-            // "fork from here" greyed out as "not ready yet" — so it gets the
-            // whole schedule.
+            // several frames after the reply's text. A transcript that has
+            // not reached the newest round may not hold its prompt either,
+            // and that prompt is what closes the round before it for naming
+            // (`computeTurnMetadataPatches`) — so it gets the whole schedule.
             //
             // Usage ALONE missing is a much shorter wait: the reply's own
             // record is on disk (it carried the completion time) and only a
@@ -5428,9 +6002,8 @@ export const useConversationRuntimeStore = create<ConversationRuntimeStore>()((
             // footer's time empty for good (first-write-wins never reopens it).
             //
             // A SURPLUS — the parser split the reply, or an out-of-turn record
-            // landed — is deliberately not a retry signal: it leaves turns
-            // unnamed for the rest of the session however long we poll, and it
-            // patches the newest reply, so it stops here.
+            // landed — is deliberately not a retry signal: it patches the
+            // newest reply, so it stops here.
             const after = get().byConversationId.get(runtimeId)
             const lastLocalAssistantIndex =
               localAssistantIndices[localAssistantIndices.length - 1]
@@ -5532,8 +6105,17 @@ export const useConversationRuntimeStore = create<ConversationRuntimeStore>()((
         turn,
         turnToken,
       }),
-    removeOptimisticTurn: (conversationId, id) =>
-      dispatch({ type: "REMOVE_OPTIMISTIC_TURN", conversationId, id }),
+    removeOptimisticTurn: (conversationId, id, opts) =>
+      dispatch(
+        opts?.alsoPromoted
+          ? {
+              type: "REMOVE_OPTIMISTIC_TURN",
+              conversationId,
+              id,
+              alsoPromoted: true,
+            }
+          : { type: "REMOVE_OPTIMISTIC_TURN", conversationId, id }
+      ),
     markOptimisticUnsent: (conversationId, id) =>
       dispatch({ type: "MARK_OPTIMISTIC_UNSENT", conversationId, id }),
     truncateAtTurn: (conversationId, cut) => {
@@ -5561,8 +6143,20 @@ export const useConversationRuntimeStore = create<ConversationRuntimeStore>()((
       })
       return true
     },
-    appendViewerUserTurn: (conversationId, turn) =>
-      dispatch({ type: "APPEND_VIEWER_USER_TURN", conversationId, turn }),
+    appendViewerUserTurn: (conversationId, turn, marks) =>
+      dispatch(
+        marks
+          ? { type: "APPEND_VIEWER_USER_TURN", conversationId, turn, marks }
+          : { type: "APPEND_VIEWER_USER_TURN", conversationId, turn }
+      ),
+    loadPromptOriginal,
+    noteSteerRewrite: (conversationId, noteId, rewrite) =>
+      dispatch({
+        type: "SET_STEER_REWRITE",
+        conversationId,
+        noteId,
+        rewrite,
+      }),
     applyBackgroundActivity: (conversationId, turns, watermark) =>
       dispatch({
         type: "APPLY_BACKGROUND_ACTIVITY",

@@ -929,8 +929,8 @@ function persistGroupState() {
       index,
       folderId: tab.folderId,
       ...(tab.isChat === true ? { isChat: true } : {}),
-      // Chat drafts get a fresh scratch dir on focus; persisting the old one
-      // would point the connection at a directory the GC may have removed.
+      // Chat drafts get a fresh scratch dir on focus, so the old one is not
+      // persisted.
       ...(tab.isChat !== true && tab.workingDir
         ? { workingDir: tab.workingDir }
         : {}),
@@ -1052,6 +1052,42 @@ function shallowRecordEqual(
 export function isTabInScope(tab: Pick<TabItem, "folderId">) {
   const state = useFolderTabsStore.getState()
   return !state.enabled || folderScope(tab.folderId) === state.scope
+}
+
+/**
+ * The folder and conversation the window shows, from the tab store's state
+ * (and the folder-tabs mode) as it is now. The folder is what
+ * `syncActiveFolderId` puts in the app-workspace store's `activeFolderId`,
+ * which follows the tab store a commit later (an effect); read here, the
+ * two come from the same state. While tabs follow the folder and no tab of
+ * the scope is active, the scope's folder (an empty scope still owns the
+ * folder chrome) and no conversation. Otherwise the active tab's folder
+ * and conversation: a chat conversation in the global scope keeps its
+ * hidden chat folder, which is how chat mode is recognised
+ * (`useIsActiveChatMode`).
+ */
+export function windowPlaceOf(
+  state: Pick<TabStoreState, "rawTabs" | "activeTabId">
+): {
+  folderId: number | null
+  conversationId: number | null
+  isChat: boolean
+} {
+  const folderTabs = useFolderTabsStore.getState()
+  const activeTab =
+    state.rawTabs.find((t) => t.id === state.activeTabId) ?? null
+  if (folderTabs.enabled && (activeTab == null || !isTabInScope(activeTab))) {
+    return {
+      folderId: folderTabs.scope === "global" ? null : folderTabs.scope,
+      conversationId: null,
+      isChat: false,
+    }
+  }
+  return {
+    folderId: activeTab?.folderId ?? null,
+    conversationId: activeTab?.conversationId ?? null,
+    isChat: activeTab?.isChat === true,
+  }
 }
 
 export function useVisibleConversationTabs() {
@@ -3329,24 +3365,9 @@ export const useTabStore = create<TabStoreState>()((set, get) => ({
   },
 
   syncActiveFolderId: () => {
-    const st = get()
-    const folderTabs = useFolderTabsStore.getState()
-    const activeTab = st.rawTabs.find((t) => t.id === st.activeTabId) ?? null
-    if (folderTabs.enabled && (activeTab == null || !isTabInScope(activeTab))) {
-      // An empty scope still owns the folder chrome (file tree, terminal).
-      useAppWorkspaceStore
-        .getState()
-        .setActiveFolderId(
-          folderTabs.scope === "global" ? null : folderTabs.scope
-        )
-      return
-    }
-    // Otherwise the active tab decides, exactly as in normal mode: a chat
-    // conversation in the global scope keeps its hidden chat folder, which is
-    // how chat mode is recognised (`useIsActiveChatMode`).
     useAppWorkspaceStore
       .getState()
-      .setActiveFolderId(activeTab?.folderId ?? null)
+      .setActiveFolderId(windowPlaceOf(get()).folderId)
   },
 
   persistLastActiveContext: () => {

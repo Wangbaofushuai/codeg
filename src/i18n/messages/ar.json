@@ -1149,13 +1149,11 @@
       },
       "methods": {
         "oauth-personal": "Sign in with Google",
-        "oauth-business": "Gemini Enterprise",
         "gemini-api-key": "Gemini API key",
         "agent-platform": "Gemini Enterprise Agent Platform"
       },
       "methodHints": {
-        "oauth-personal": "حسابك على Google، على أي خطة Antigravity بما في ذلك الخطة المجانية. يخزّن Antigravity CLI تسجيل الدخول مؤقتًا ويعيد استخدامه لـ agy acp. لا يوجد متصفح على هذا الجهاز؟ استخدم تسجيل الدخول دون متصفح أدناه.",
-        "oauth-business": "حسابك في Gemini Enterprise. يحتاج إلى مشروع وموقع GCP. تسجّل واجهة Antigravity CLI الدخول عند بدء الجلسة، في متصفح على الجهاز الذي يعمل عليه codeg؛ تسجيل الدخول دون متصفح يدعم حسابات Google الشخصية فقط.",
+        "oauth-personal": "حسابك على Google، على أي خطة Antigravity: المجانية أو المدفوعة أو خطة أعمال Gemini Enterprise التي يطلب منك Antigravity CLI اختيارها بعد تسجيل الدخول. يخزّن Antigravity CLI تسجيل الدخول مؤقتًا ويعيد استخدامه لـ agy acp. لا يوجد متصفح على هذا الجهاز؟ استخدم تسجيل الدخول دون متصفح أدناه.",
         "gemini-api-key": "A key for the Gemini Developer API, passed to the agent as GEMINI_API_KEY.",
         "agent-platform": "استخدم مفتاح API، أو مشروعًا وموقعًا مع بيانات الاعتماد الافتراضية للتطبيق. شغّل gcloud auth application-default login عند الحاجة."
       },
@@ -1166,7 +1164,6 @@
       "gcpLocationLabel": "GCP location",
       "missingGeminiApiKey": "Enter a Gemini API key, or pick a different authentication method — sessions will fail to start without it.",
       "missingAgentPlatformConfig": "Enter an API key, or both a project and a location — sessions will fail to start without one of the two.",
-      "missingEnterpriseConfig": "Gemini Enterprise needs both a project and a location.",
       "settingsFileHint": "ملف الإعدادات الخاص بـ Antigravity CLI (مرجع للقراءة فقط — لا يقوم codeg بالكتابة فوقه).",
       "save": "Save",
       "permissionsTitle": "الأذونات",
@@ -1181,7 +1178,7 @@
       "telemetryHint": "يشغّل `agy acp --disable-telemetry` فلا ترسل CLI أي بيانات قياس للاستخدام. يسري على الجلسات الجديدة.",
       "headless": {
         "title": "تسجيل الدخول دون متصفح على هذا الجهاز",
-        "description": "يطبع Antigravity CLI رابط تسجيل دخول Google وينتظر رمز التفويض. يعمل هذا دون متصفح على هذا الجهاز: افتح الرابط على أي جهاز، وافق على الوصول، ثم الصق رمز التفويض (أو العنوان الكامل الذي وصلت إليه) هنا.",
+        "description": "يطبع Antigravity CLI رابط تسجيل دخول Google وينتظر رمز التفويض. يعمل هذا دون متصفح على هذا الجهاز: افتح الرابط على أي جهاز، وافق على الوصول، ثم الصق رمز التفويض (أو العنوان الكامل الذي وصلت إليه) هنا. يسجّل هذا الدخول بحساب Google شخصي؛ ولاستخدام خطة Gemini Enterprise شغّل agy login --no-browser في طرفية على هذا الجهاز واختر الخطة هناك.",
         "start": "الحصول على رابط تسجيل الدخول",
         "saveFirst": "احفظ أولاً — يستخدم تسجيل الدخول الإعدادات المحفوظة، وليس ما كُتب أعلاه.",
         "step1": "1. افتح هذا الرابط وسجّل الدخول إلى Google.",
@@ -1902,7 +1899,7 @@
       "modelNotListed": "لا يعرض Pi هذا النموذج لهذا المزوّد. تحقّق من معرّف النموذج — لا يعرض Pi إلا المزوّدين الذين لديه مفتاح API أو تسجيل دخول لهم.",
       "catalogUnavailable": "تعذّر سؤال Pi عن مستويات التفكير التي يوفّرها هذا النموذج.",
       "configLoadFailed": "تعذّرت قراءة إعدادات Pi: {message}",
-      "runtimeTooOld": "إصدار Pi هذا قديم جدًا: يحتاج Codeg إلى Pi {min} أو أحدث لفتح جلسة. حدّثه أولًا."
+      "runtimeTooOld": "إصدار Pi هذا قديم جدًا: يحتاج Codeg إلى Pi {min} أو أحدث. حدّثه أولًا."
     },
     "addCustomAgent": "إضافة وكيل مخصص",
     "addCustomAgentHint": "سجّل أي وكيل متوافق مع ACP من سجل ACP العام، أو الصق مدخل السجل الخاص به.",
@@ -2755,7 +2752,8 @@
       "noFolderHint": "افتح مجلدا لعرض محتواه هنا",
       "openFullPage": "فتح في صفحة كاملة",
       "back": "رجوع",
-      "noAutomations": "لا توجد أتمتة لهذا المشروع بعد"
+      "noAutomations": "لا توجد أتمتة لهذا المشروع بعد",
+      "chatFilesUnavailable": "تظهر الملفات هنا بعد إرسال الرسالة الأولى"
     },
     "windowControls": {
       "minimizeWindow": "تصغير النافذة",
@@ -3572,7 +3570,8 @@
       "acpConnections": {
         "actions": {
           "openAgentsSettings": "فتح إعدادات الوكلاء",
-          "retry": "إعادة المحاولة"
+          "retry": "إعادة المحاولة",
+          "trustFolder": "الوثوق بالمجلد"
         },
         "blocked": {
           "missingConfig": "تعذر قراءة إعدادات الوكيل الحالية.",
@@ -3599,6 +3598,8 @@
           "turnFailedAuthRequired": "يحتاج {agent} إلى تسجيل دخولك من جديد قبل تنفيذ هذه الجولة. سجّل الدخول من الإعدادات ثم أعد إرسال الرسالة.",
           "agentAuthRequired": "تعذّر على {agent} بدء جلسة: لا توجد بيانات اعتماد صالحة للاستخدام. سجّل الدخول من جديد عبر الإعدادات ← الوكلاء ← {agent}، ثم أعد فتح هذه المحادثة.",
           "agentRuntimeOutdated": "{agent} قديم جدًا بالنسبة إلى هذا الإصدار من Codeg. حدّثه، ثم أعد فتح هذه المحادثة.",
+          "cursorWorkspaceTrustRequired": "لن يفتح {agent} هذا المجلد حتى تثق به: {path}",
+          "cursorWorkspaceTrustRequiredDetail": "عند الوثوق بالمجلد يحمّل {agent} إعدادات .cursor الخاصة بالمجلد (القواعد وخوادم MCP وإعدادات CLI)، لذا لا تثق إلا بالمجلدات التي تثق بمحتواها. في وضع «تشغيل كل شيء» يتخطى {agent} هذا التحقق.",
           "grokModelSwitchIncompatibleAgent": "لا يمكن لـ {agent} التبديل إلى هذا النموذج في محادثة قائمة. ابدأ جلسة جديدة لاستخدامه.",
           "setModeFailed": "تعذّر على {agent} تبديل الوضع.",
           "setConfigOptionFailed": "تعذّر على {agent} تطبيق هذا الإعداد.",
@@ -3609,6 +3610,12 @@
           "turnFailedEmptyProtocol": "أنتج {agent} مخرجات تعذّر على codeg تحليلها — قد لا يتوافق إصدار الوكيل مع البروتوكول.",
           "turnFailedEmptyMetadata": "أرسل {agent} تحديثات حالة فقط في هذه الجولة (الخطة / الوضع / الاستخدام) دون أي رد.",
           "turnFailedEmptyHook": "أوقف خطاف {agent} قبل أن يرد."
+        },
+        "cursorTrust": {
+          "trusted": "أصبح {agent} يثق بـ {path}",
+          "reconnecting": "جارٍ إعادة الاتصال بـ {agent}. إذا لم تُرسَل رسالتك، فأعد إرسالها.",
+          "sendAgain": "أعد إرسال رسالتك للمتابعة.",
+          "failed": "تعذّر الوثوق بـ {path}"
         },
         "unableReadAgentConfig": "تعذر قراءة إعدادات الوكيل: {message}",
         "connectFailedTitle": "فشل اتصال {agent}",
@@ -3662,10 +3669,10 @@
       "chatInput": {
         "connecting": "جارٍ الاتصال...",
         "agentResponding": "{agent} يرد...",
-        "sendMessage": "أرسل رسالة..."
+        "sendMessage": "اكتب / للأوامر والمهارات · @ للإشارة إلى الملفات والوكلاء وغيرها"
       },
       "messageInput": {
-        "askAnything": "اسأل أي شيء...",
+        "askAnything": "اكتب / للأوامر والمهارات · @ للإشارة إلى الملفات والوكلاء وغيرها",
         "promptSuggestion": "{suggestion} (اضغط Tab للاستخدام)",
         "usePromptSuggestion": "استخدام الرد المقترح",
         "removeAttachmentAria": "إزالة {name}",
@@ -3994,7 +4001,7 @@
         "editMessageSend": "إرسال",
         "forkFromHere": "تفريع من هنا",
         "forkBusy": "لا يمكن التفريع أثناء تنفيذ دور",
-        "forkNotReady": "لا يمكن التفريع من هذا الرد بعد، أعد المحاولة بعد قليل",
+        "forkNotReady": "لم تتم مطابقة هذا الرد بعد مع المحادثة التي حفظها الوكيل، لذا قد يقطع التفريع من هنا في موضع خاطئ. أعد فتح المحادثة للتفريع منه.",
         "copied": "تم النسخ",
         "selectionActions": "إجراءات التحديد",
         "selectionCopy": "نسخ النص",
@@ -4349,7 +4356,6 @@
         "expand": "توسيع",
         "currentMessage": "الرسالة الحالية",
         "scrollToCurrent": "التمرير إلى الرسالة الحالية (#{ordinal})",
-        "running": "قيد التشغيل",
         "total": "{count, plural, zero {لا رسائل} one {رسالة واحدة} two {رسالتان} few {# رسائل} many {# رسالة} other {# رسالة}}"
       },
       "replyArtifacts": {
@@ -4405,6 +4411,8 @@
         "createWorkTaskNoTitle": "إنشاء مهمة عمل",
         "resumeDelegation": "استئناف المهمة {task}",
         "resumeDelegationNoId": "استئناف مهمة مفوضة",
+        "steerDelegation": "توجيه المهمة المفوضة: {message}",
+        "steerDelegationNoMessage": "توجيه مهمة مفوضة",
         "promptLabel": "التعليمات",
         "attachmentsLabel": "المرفقات",
         "ackRecorded": "سُجِّل في مهمة العمل",
@@ -4476,6 +4484,7 @@
         "compacted": "تم ضغط السياق",
         "compactedTokens": "تم ضغط السياق · {before} → {after} رمز",
         "failed": "فشل ضغط السياق",
+        "cancelled": "أُلغي ضغط السياق",
         "summary": "الملخص",
         "triggerManual": "تم التشغيل يدويًا",
         "triggerAutomatic": "تم التشغيل تلقائيًا",
@@ -5605,6 +5614,8 @@
         "skipped": "أُبقي على {count} من الملفات الموجودة",
         "refused": "لم تُكتب {count} من قواعد بيانات الجلسات",
         "refusedHint": "هي من نسخة احتياطية أقدم كانت تحفظ قاعدة البيانات وسجل الكتابة المسبقة منفصلين، ولا يمكن إثبات تطابقهما. لم تُمسّ قواعد بياناتك الحالية — استعِد إلى مجلد جانبي للحصول على الملفات الأصلية.",
+        "unsupportedNames": "لم تُستعد {count} من الملفات لأن أسماءها غير صالحة على هذا النظام",
+        "unsupportedNamesHint": "نُسخت احتياطيًا على نظام تشغيل آخر تسمح أسماء ملفاته بأحرف لا يسمح بها هذا النظام (مثل \\ أو :). يُستعاد كل ما عداها كالمعتاد.",
         "restartNow": "إعادة التشغيل الآن",
         "later": "لاحقًا"
       }
@@ -5746,7 +5757,8 @@
         "corrupted": "أرشيف النسخة الاحتياطية تالف.",
         "unknownFormat": "هذا الملف ليس نسخة احتياطية معروفة من codeg.",
         "newerVersion": "أُنشئت هذه النسخة بواسطة codeg {backupVersion}، وهي أحدث من هذا الإصدار ({appVersion}).",
-        "alreadyPending": "توجد استعادة مُجهّزة بالفعل. أعد التشغيل لتطبيقها قبل تجهيز أخرى."
+        "alreadyPending": "توجد استعادة مُجهّزة بالفعل. أعد التشغيل لتطبيقها قبل تجهيز أخرى.",
+        "unsupportedNames": "في هذه النسخة الاحتياطية أكثر من {limit} ملف بأسماء غير صالحة على هذا النظام، لذا لا يمكن استعادتها هنا."
       }
     },
     "error": {
@@ -5823,7 +5835,7 @@
       "hint": "يتيح للوكيل تسليم مهمة فرعية مكتملة إلى وكيل آخر ينفّذها في جلسته الخاصة ثم يعيد النتيجة. أما البقية — إلى أي عمق يمكن أن تتداخل التفويضات، وأي وكيل ينفّذها — فهي في القسم الذي فوق مباشرة."
     },
     "feedback": {
-      "label": "ملاحظات مباشرة",
+      "label": "ملاحظات مباشرة (توجيه)",
       "short": "يضيف ملاحظات دون مقاطعة الدور.",
       "hint": "أرسل ملاحظات وتصحيحات إلى الوكيل أثناء عمله. إذا كان الوكيل يدعم الإدراج الفوري، تُدرج ملاحظتك فورًا في الدور الجاري؛ وإلا يحصل الوكيل على أداة للاطلاع على ملاحظاتك — وهؤلاء الوكلاء عادةً لا يتحققون منها إلا إذا ذكرت ذلك في الموجّه، مثلًا أضف \"تحقق من ملاحظاتي المباشرة بانتظام\" إلى رسالتك."
     },
@@ -6754,6 +6766,7 @@
     "detailInfo": "التفاصيل",
     "detailBranch": "الفرع",
     "detailSource": "المصدر",
+    "detailExtSourceBy": "أنشأها الامتداد {extension}",
     "detailMergeCommit": "إيداع الدمج",
     "detailChanges": "التغييرات",
     "detailScheduled": "البدء المجدول",
@@ -7866,7 +7879,8 @@
       "mcp": "MCP",
       "skills": "المهارات",
       "plugins": "الإضافات",
-      "packs": "حزم المهارات"
+      "packs": "حزم المهارات",
+      "extensions": "الامتدادات"
     },
     "updatesAvailable": "{count, plural, zero {لا تحديثات متاحة} one {تحديث واحد متاح} two {تحديثان متاحان} few {# تحديثات متاحة} many {# تحديثًا متاحًا} other {# تحديث متاح}}",
     "updateCheck": {
@@ -7902,7 +7916,8 @@
         "mcp": "MCP",
         "prompt": "الموجِّهات",
         "assistant": "المساعدون",
-        "plugin": "الإضافات"
+        "plugin": "الإضافات",
+        "extension": "الامتدادات"
       },
       "kind": {
         "skill": "مهارة",
@@ -7911,6 +7926,7 @@
         "assistant": "مساعد",
         "connector": "موصِّل",
         "plugin": "إضافة",
+        "extension": "امتداد",
         "unknown": "نوع غير معروف"
       },
       "filters": {
@@ -9645,6 +9661,9 @@
         "uninstallBody": "يحذف هذا برنامج OfficeCLI، ويعطّل مهارات المكتب لكل وكيل، ويحذفها من مخزن Codeg. تبقى النسخ التي عدّلها وكيل في مكانها.",
         "keep": "إبقاؤه"
       }
+    },
+    "extensions": {
+      "refresh": "إعادة قراءة الامتدادات"
     },
     "skillInstall": {
       "actions": {
@@ -13769,5 +13788,904 @@
       "rateLimited": "طلب SRN من Codeg الانتظار قبل إعادة المحاولة.",
       "server": "ردّ SRN بخطأ."
     }
+  },
+  "UsageLimits": {
+    "tabLimits": "الحدود",
+    "readoutLabel": "عرض الحدود كـ",
+    "readoutUsed": "المستخدم",
+    "readoutLeft": "المتبقي",
+    "updatedAgo": "حُدّث {ago}",
+    "refreshAll": "تحديث الكل",
+    "refresh": "تحديث",
+    "refreshManual": "تحقق الآن (يحدّث الحصة مرة واحدة لدى Google)",
+    "refreshWaitSeconds": "تم التحقق للتو. أعد التحديث بعد {seconds} ث.",
+    "refreshWaitMinutes": "تم التحقق للتو. أعد التحديث بعد {minutes} د.",
+    "settingsTitle": "إعدادات الحدود",
+    "badgeProvider": "مزوّد النماذج",
+    "badgeLive": "مباشر",
+    "badgeManual": "تحديث يدوي",
+    "usedBy": "يستخدمه {agents}",
+    "boundBy": "مرتبط بـ {agents}",
+    "agentSeparator": "، ",
+    "window": {
+      "session": "5 ساعات",
+      "interval": "الفترة الحالية",
+      "weekly": "أسبوعي",
+      "monthly": "شهري",
+      "monthlySpend": "الاستخدام الإضافي هذا الشهر"
+    },
+    "percentUsed": "مستخدم {pct}%",
+    "percentLeft": "متبقٍ {pct}%",
+    "resetInHours": "يُعاد التعيين بعد {hours} س {minutes} د",
+    "resetInMinutes": "يُعاد التعيين بعد {minutes} د",
+    "resetAt": "يُعاد التعيين {time}",
+    "resetSoon": "يُعاد التعيين الآن",
+    "balance": "الرصيد",
+    "toppedUp": "مشحون",
+    "granted": "ممنوح",
+    "spendMonth": "الإنفاق هذا الشهر",
+    "spendToday": "اليوم",
+    "spendWeek": "هذا الأسبوع",
+    "extraUsage": "استخدام إضافي",
+    "credits": "الأرصدة",
+    "resetCredits": "قسائم إعادة التعيين المتاحة: {count}",
+    "problem": {
+      "notSignedIn": "لم يُعثر على تسجيل دخول حيث يحفظه الوكيل. سجّل الدخول ثم حدّث.",
+      "expired": "انتهت صلاحية تسجيل الدخول. سيتجدد في المرة القادمة التي يعمل فيها {agent}.",
+      "rejected": "رُفضت بيانات الاعتماد ({status}). سجّل الدخول مجددًا ثم حدّث.",
+      "rateLimited": "نقطة الاستخدام مقيّدة بالمعدّل؛ ستُعاد المحاولة بعد {time}.",
+      "rateLimitedOver": "قُيّدت نقطة الاستخدام بالمعدّل؛ حدّث لإعادة المحاولة.",
+      "noSubscription": "لا توجد حدود اشتراك لعرضها لتسجيل الدخول هذا.",
+      "noSubscriptionWith": "لا توجد حدود اشتراك لعرضها: {message}",
+      "outdated": "حدّث إلى {version} أو أحدث لرؤية الحدود.",
+      "failed": "تعذّرت قراءة الحدود: {message}"
+    },
+    "staleSince": "تُعرض أرقام من {ago}.",
+    "fetching": "جارٍ التحقق…",
+    "notFetched": "لم يُتحقق بعد.",
+    "notFetchedManual": "اضغط تحديث للتحقق. كل تحقق يحدّث الحصة مرة واحدة لدى Google.",
+    "naTitle": "لا تتوفر معلومات الحدود",
+    "na": {
+      "apiKey": "يستخدم مفتاح API أو بوابة ({var})، وليس حدود الاشتراك",
+      "providerWithoutBalance": "مرتبط بمزوّد النماذج «{name}» الذي لا يملك نقطة رصيد موثّقة",
+      "providerWithoutKey": "مرتبط بمزوّد النماذج «{name}» من دون مفتاح محدد",
+      "providerEndpointRefused": "مزوّد النماذج «{name}» لا يعمل عبر HTTPS على المنفذ الافتراضي، لذلك لا يُرسل مفتاحه",
+      "noSource": "لا تتوفر نقطة استخدام بعد",
+      "unknownAuth": "لم يُسجَّل الدخول عبر Google، أو تتعذر قراءة طريقة تسجيل الدخول",
+      "customHome": "مجلده منقول ({var})، ولا يستطيع أمر الاستخدام تتبعه"
+    },
+    "agentOff": "مُعطّل في إعدادات الحدود",
+    "disabledTitle": "التحقق من الحدود متوقف",
+    "disabledHint": "فعّله في إعدادات الحدود لرؤية حدود اشتراك كل وكيل.",
+    "openSettings": "فتح إعدادات الحدود",
+    "noneTitle": "لا توجد حسابات للتحقق منها",
+    "noneHint": "لا يملك أي وكيل مفعّل حدودًا يستطيع codeg قراءتها؛ انظر السبب أدناه.",
+    "masterTitle": "التحقق من حدود الاشتراك",
+    "masterHint": "يقرأ تسجيلات الدخول التي تحفظها الوكلاء على هذا الجهاز ويسأل كل مزوّد عن الحدود. لا تُستخدم بيانات الاعتماد إلا في خادم codeg على هذا الجهاز، ولا تُخزَّن ولا تُرفع.",
+    "intervalTitle": "التحديث كل",
+    "intervalHint": "يتم التحديث تلقائيًا فقط أثناء ظهور علامة تبويب الحدود أو ملخص شريط الحالة. واجهة حدود Claude مقيدة بصرامة، لذا تُقرأ كل 15 دقيقة على الأقل.",
+    "intervalOption": "{minutes} د",
+    "agentsTitle": "لكل وكيل",
+    "agentsHint": "الوكيل المعطّل لا تُقرأ بيانات اعتماده ولا يُتحقق من حدوده.",
+    "agentSubscription": "اشتراك",
+    "agentProvider": "مزوّد النماذج · {name}",
+    "done": "تم",
+    "resetLine": "يُعاد تعيين الحد في {time} ({relative})",
+    "resetLineSession": "يُعاد تعيين حد الـ5 ساعات في {time} ({relative})",
+    "resetLineWeekly": "يُعاد تعيين الحد الأسبوعي في {time} ({relative})",
+    "relHours": "بعد {hours} س {minutes} د",
+    "relMinutes": "بعد {minutes} د",
+    "viewLimits": "عرض الحدود",
+    "summaryTitle": "حدود الاشتراك",
+    "summaryLabel": "حدود الاشتراك — افتح صفحة الحدود",
+    "openLimitsPage": "افتح صفحة الحدود",
+    "viewAllLimits": "عرض كل الحدود",
+    "composerReset": "{window} · يُعاد التعيين في {time}",
+    "statusBarTitle": "إظهار ملخص في شريط الحالة",
+    "statusBarHint": "يعرض أضيق نافذتَي حدود."
+  },
+  "extensions": {
+    "F0": {
+      "experimental": {
+        "title": "تجريبي",
+        "description": "ميزات ما زالت قيد التطوير، وقد تتغير أو تُزال في الإصدارات القادمة.",
+        "extensions": {
+          "title": "الامتدادات",
+          "description": "ثبّت امتدادات تضيف لوحات وأوامر وخطافات وأدوات للوكلاء. مفعّل افتراضيًا؛ وعند تعطيله تتوقف كل الامتدادات."
+        },
+        "saveFailed": "تعذّر حفظ الإعداد"
+      },
+      "permission": {
+        "answerRefused": "لم تُقبل الإجابة"
+      },
+      "panel": {
+        "unavailable": "هذه اللوحة غير متاحة الآن.",
+        "needsNewerCodeg": "تحتاج هذه اللوحة إلى إصدار أحدث من ⁦Codeg⁩."
+      }
+    },
+    "FR": {
+      "loading": "جارٍ تحميل اللوحة…",
+      "loadFailed": "تعذّر تحميل هذه اللوحة",
+      "retry": "إعادة المحاولة",
+      "revoked": "أُغلقت هذه اللوحة لأن الامتداد عُطّل أو حُدّث أو أُعيد تحميله.",
+      "openInBrowser": {
+        "title": "افتح مساحة العمل هذه في متصفح",
+        "description": "على Windows، لا يمكن لنافذة سطح المكتب بعدُ عرض لوحة الامتداد هذه لمساحة عمل بعيدة. افتح مساحة العمل في متصفح لاستخدامها."
+      },
+      "stalled": {
+        "title": "لم تتصل هذه اللوحة بـ Codeg بعد",
+        "description": "لم تفتح صفحتها اتصالها بـ Codeg خلال {seconds} ثانية. يمكن تجاهل هذا التنبيه إذا كانت اللوحة لا تستخدم هذا الاتصال.",
+        "proxyHint": "إذا كان Codeg خلف وكيل مصادقة (مثل Cloudflare Access)، فقد يحظر الوكيل ملفات اللوحة. اسمح بمرور طلبات GET إلى {path} دون تسجيل الدخول في الوكيل: يحمل كل طلب رمز وصول قصير الأجل خاصًا به، والاستجابات تُعرض داخل بيئة معزولة.",
+        "dismiss": "تجاهل"
+      },
+      "openUrl": {
+        "title": "فتح هذا الرابط؟",
+        "description": "يريد {name} فتح هذا العنوان خارج Codeg:",
+        "always": "السماح دائمًا بفتح {origin}",
+        "open": "فتح",
+        "cancel": "إلغاء",
+        "rememberFailed": "تعذّر تذكّر هذا الموقع؛ سيُطرح السؤال مرة أخرى في المرة القادمة"
+      }
+    },
+    "U1": {
+      "common": {
+        "cancel": "إلغاء",
+        "done": "تم",
+        "loading": "جارٍ التحميل…"
+      },
+      "section": {
+        "search": {
+          "label": "البحث في الامتدادات",
+          "placeholder": "ابحث بالاسم أو المعرّف"
+        },
+        "install": {
+          "button": "تثبيت امتداد",
+          "fromSource": "التثبيت من مصدر…",
+          "fromSourceHint": "⁦npm · GitHub⁩ · مجلد · ⁦URL⁩",
+          "devFolder": "تحميل مجلد محلي (تطوير)…",
+          "sources": "مصادر الامتدادات…",
+          "sourcesHint": "الفهارس · السجل"
+        },
+        "groups": {
+          "official": "مركز الامتدادات الرسمي",
+          "selfInstalled": "مثبّتة يدويًا",
+          "dev": "تطوير محلي"
+        },
+        "empty": {
+          "title": "لا توجد امتدادات بعد",
+          "hint": "ثبّت امتدادًا من مصدر، أو حمّل مجلدًا تعمل على تطويره، أو ابحث عن امتداد في «اكتشاف».",
+          "discover": "تصفّح «اكتشاف»"
+        },
+        "noMatch": "لا يوجد امتداد يطابق «{query}»",
+        "pick": "اختر امتدادًا لعرض تفاصيله",
+        "loadFailed": "تعذّرت قراءة الامتدادات.",
+        "refreshFailed": "تعذّرت إعادة قراءة الامتدادات: {message}",
+        "unsupported": "خادم ⁦Codeg⁩ هذا لا يدعم الامتدادات بعد. حدّثه لاستخدامها.",
+        "retry": "إعادة المحاولة"
+      },
+      "row": {
+        "version": "⁦v{version}⁩",
+        "updateTo": "تحديث إلى ⁦{version}⁩",
+        "updateAvailable": "يتوفر تحديث",
+        "devLink": "تطوير محلي"
+      },
+      "rowActions": {
+        "confirmDev": "مراجعة",
+        "repair": "إعداد",
+        "restart": "إعادة التشغيل",
+        "reinstall": "إعادة التثبيت",
+        "update": "تحديث"
+      },
+      "source": {
+        "official": "مركز الامتدادات الرسمي",
+        "approved": "راجعه Codeg واعتمده",
+        "notApproved": "سحب Codeg اعتماده",
+        "notReviewed": "لم يُراجَع رسميًا",
+        "npm": "من ⁦npm⁩",
+        "github": "من ⁦GitHub⁩",
+        "directory": "من مجلد محلي",
+        "archive": "من رابط",
+        "index": "من الفهرس {name}",
+        "dev": "تطوير محلي",
+        "other": "من ⁦{kind}⁩"
+      },
+      "srnStatus": {
+        "label": "المركز الرسمي",
+        "notChecked": "لم يُتحقَّق بعد",
+        "ok": "طبيعي",
+        "itemUnavailable": "أُزيل من المركز الرسمي",
+        "revisionWithdrawn": "سحب المركز الرسمي هذه المراجعة",
+        "approvalWithdrawn": "سحب المركز الرسمي اعتماده",
+        "consentMismatch": "أذوناته تختلف عن المسجّلة في المركز الرسمي",
+        "advisory": "ينصح المركز الرسمي بإيقافه (تنبيه ⁦{id}⁩)",
+        "shownOnly": "للعلم فقط: لا يوقفه Codeg بسبب ذلك"
+      },
+      "status": {
+        "pendingCleanup": "جارٍ الحذف…",
+        "switching": "جارٍ التبديل…",
+        "switchingTo": "جارٍ التحديث إلى ⁦{version}⁩…",
+        "stopping": "جارٍ الإيقاف…",
+        "needsNewerCodeg": "يتطلب ⁦Codeg {required}⁩",
+        "unsupportedPlatform": "غير متاح لهذه المنصة",
+        "pausedForDevLink": "متوقف مؤقتًا · يعمل رابط تطوير بدلًا منه",
+        "disabled": "معطّل",
+        "settingsNeedRepair": "جاهز بعد ملء إعداداته",
+        "needsNode": "يتطلب ⁦Node.js {required}⁩",
+        "needsNodeFound": "يتطلب ⁦Node.js {required}⁩ (وُجد ⁦{found}⁩)",
+        "errored": "خطأ: {message}",
+        "unknown": "حالة غير معروفة",
+        "on": "مفعّل"
+      },
+      "runtime": {
+        "notRunning": "لا يعمل",
+        "idle": "في الانتظار، يبدأ عند الحاجة",
+        "starting": "جارٍ التشغيل…",
+        "running": "يعمل",
+        "restarting": "جارٍ إعادة التشغيل (المحاولة ⁦{attempt}⁩)",
+        "stopping": "جارٍ الإيقاف…",
+        "errored": "خطأ: {message}",
+        "needsNode": "يتطلب ⁦Node.js {required}⁩",
+        "needsNodeFound": "يتطلب ⁦Node.js {required}⁩ (وُجد ⁦{found}⁩)",
+        "unknown": "حالة غير معروفة"
+      },
+      "mode": {
+        "resident": "دائم",
+        "onDemand": "عند الطلب"
+      },
+      "highImpact": {
+        "label": "تحتاج إلى انتباه",
+        "runsCode": "يشغّل شيفرة",
+        "answersPermissions": "يمكنه الرد على الأذونات",
+        "rewritesPrompts": "يمكنه إعادة صياغة المطالبات",
+        "addsAgentTools": "يضيف أدوات للوكلاء"
+      },
+      "capabilities": {
+        "conversationsRead": "قراءة المحادثات",
+        "conversationsWrite": "بدء المحادثات وإرسال المطالبات",
+        "permissionsRespond": "الرد على طلبات الأذونات",
+        "foldersRead": "قراءة المجلدات وحالة ⁦git⁩ فيها",
+        "tasksRead": "قراءة مهام اللوحة",
+        "tasksWrite": "إنشاء مهام اللوحة وبدؤها وإلغاؤها",
+        "automationsRead": "قراءة الأتمتة",
+        "automationsWrite": "تشغيل الأتمتة وتغييرها",
+        "notify": "إرسال الإشعارات",
+        "agentsRead": "قراءة قائمة الوكلاء",
+        "usageRead": "قراءة الاستخدام",
+        "hooksSession": "خطاف: قبل فتح جلسة",
+        "hooksPrompt": "خطاف: قبل إرسال مطالبة",
+        "hooksPermission": "خطاف: طلبات الأذونات",
+        "hooksHostTool": "خطاف: قبل كتابة الملفات أو تشغيل الطرفيات",
+        "eventsSession": "أحداث: الجلسات",
+        "eventsTurn": "أحداث: الأدوار",
+        "eventsTool": "أحداث: استدعاءات الأدوات",
+        "eventsPermission": "أحداث: طلبات الأذونات والردود عليها",
+        "eventsTask": "أحداث: مهام اللوحة",
+        "eventsAutomation": "أحداث: تشغيلات الأتمتة",
+        "eventsGit": "أحداث: الإيداعات والدفع",
+        "eventsConversation": "أحداث: تغييرات المحادثات",
+        "timelineWrite": "إضافة عناصر إلى الخط الزمني للمحادثات",
+        "hooksWorkspace": "خطاف: قبل إنشاء أشجار العمل أو فتح المجلدات أو إنشاء المحادثات",
+        "eventsWorkspace": "أحداث: مساحات العمل وأشجار العمل والمحادثات الجديدة"
+      },
+      "hooks": {
+        "sessionOpen": "قبل فتح جلسة: يمكنه تشغيل خوادم ⁦MCP⁩ الخاصة به أو إيقافها وإضافة تعليمات",
+        "prompt": "قبل إرسال مطالبة: يمكنه إعادة صياغة المطالبات أو الإضافة إليها أو منعها، بما فيها ما تكتبه بنفسك",
+        "permission": "طلبات الأذونات: يمكنه السماح بإجراءات الوكيل أو رفضها نيابةً عنك",
+        "hostTool": "قبل كتابة الملفات أو تشغيل الطرفيات: يمكنه إيقاف ما يفعله ⁦Codeg⁩ للوكيل",
+        "worktreeCreate": "قبل إنشاء شجرة عمل: يمكنه نقلها إلى مكان آخر أو منعها",
+        "workspaceOpen": "قبل فتح مجلد: يمكنه فتح مسار آخر أو منعه",
+        "conversationCreate": "قبل إنشاء محادثة: يمكنه إعطاؤها عنوانًا"
+      },
+      "surfaces": {
+        "runtime": "عملية في الخلفية",
+        "frameUi": "لوحات ويب",
+        "mcp": "خوادم ⁦MCP⁩",
+        "agents": "وكلاء",
+        "tools": "أدوات للوكلاء"
+      },
+      "grants": {
+        "none": "لا يطلب شيئًا سوى عرض ما يضيفه.",
+        "capabilities": "الأذونات",
+        "hooks": "الخطافات",
+        "events": "الأحداث",
+        "execution": "يعمل بصفته",
+        "mcp": "خوادم ⁦MCP⁩",
+        "agents": "الوكلاء",
+        "tools": "أدوات للوكلاء",
+        "envKeys": "البيئة: ⁦{keys}⁩",
+        "eventItem": "الحدث ⁦{name}⁩",
+        "mcpItem": "خادم ⁦MCP {id}⁩",
+        "agentItem": "الوكيل ⁦{id}⁩",
+        "toolItem": "الأداة ⁦{id}⁩",
+        "otherItem": "إذن آخر"
+      },
+      "grantChanges": {
+        "added": "أُضيف",
+        "changed": "تغيّر",
+        "removed": "أُزيل",
+        "newHighImpact": "قدرات جديدة تحتاج إلى انتباه",
+        "none": "الأذونات كما هي؛ تغيّرت الشيفرة."
+      },
+      "actions": {
+        "more": "المزيد",
+        "restart": "إعادة التشغيل",
+        "checkUpdates": "البحث عن تحديثات",
+        "update": "تحديث",
+        "replaceSource": "استبدال المصدر…",
+        "uninstall": "إلغاء التثبيت…",
+        "unlink": "فك الربط",
+        "upToDate": "محدّث بالفعل (⁦{version}⁩)",
+        "previewFailed": "تعذّر تجهيز المعاينة",
+        "noRecordedSource": "لا يوجد مصدر مسجّل لإعادة تثبيته منه.",
+        "enableFailed": "تعذّر تفعيل الامتداد",
+        "disableFailed": "تعذّر تعطيل الامتداد",
+        "restartFailed": "تعذّرت إعادة تشغيل الامتداد",
+        "replaceMismatch": "يحتوي هذا المصدر على ⁦{found}⁩ وليس ⁦{expected}⁩. لم يُغيَّر شيء.",
+        "disable": "تعطيل",
+        "enable": "تفعيل",
+        "manage": "إدارة",
+        "reinstall": "إعادة التثبيت…"
+      },
+      "detail": {
+        "back": "الامتدادات",
+        "loadFailed": "تعذّرت قراءة هذا الامتداد.",
+        "source": "المصدر",
+        "integrity": {
+          "treeHash": "تجزئة الشجرة ⁦{hash}⁩"
+        },
+        "updates": {
+          "checking": "جارٍ الفحص…",
+          "failed": "فشل الفحص: {message}",
+          "never": "لم تُفحص بعد",
+          "pinned": "مثبّت على إصدار محدد: لا تُعرض تحديثات",
+          "notChecked": "لا يُفحص هذا المصدر بحثًا عن تحديثات",
+          "checkedAt": "فُحصت {time}"
+        },
+        "grants": "ما يمكنه فعله",
+        "grantsHint": "ما وافقت عليه عند التثبيت",
+        "contrib": {
+          "title": "الإضافات إلى الواجهة",
+          "none": "لا شيء على الشاشة: يعمل في الخلفية.",
+          "panel": "لوحة «{title}»",
+          "frameNote": "{where} · لوحة ويب",
+          "placement": {
+            "workspace": "لوحة جانبية في مساحة العمل",
+            "page": "صفحة كاملة"
+          },
+          "nav": "عنصر الشريط الجانبي «{title}»",
+          "navBadge": "مع شارة عدّاد",
+          "command": "الأمر «{title}»",
+          "tools": "أدوات للوكلاء: {count}",
+          "statusBar": "عناصر شريط الحالة: {count}",
+          "mcp": "خادم ⁦MCP {id}⁩",
+          "agent": "الوكيل «{name}»",
+          "theme": "السمة «{title}»",
+          "terminalTheme": "ألوان الطرفية «{title}»",
+          "quickMessage": "رسالة سريعة «{title}»",
+          "automation": "قالب أتمتة «{title}»",
+          "settings": "الإعدادات: {count}",
+          "darkOnly": "الوضع الداكن فقط",
+          "lightOnly": "الوضع الفاتح فقط",
+          "hint": "ما يضيفه إلى Codeg"
+        },
+        "data": "البيانات",
+        "installedAt": "تاريخ التثبيت",
+        "review": "المراجعة",
+        "allowedSites": {
+          "label": "المواقع المسموح بها",
+          "hint": "تفتح لوحاته روابط هذه المواقع دون سؤال.",
+          "remove": "إيقاف السماح بـ {origin}",
+          "removeFailed": "تعذّرت إزالة الموقع"
+        },
+        "channel": "القناة",
+        "reviewed": "مراجَع رسميًا",
+        "noReadme": "لا يوجد وصف لهذا الامتداد.",
+        "info": "الإصدار والمصدر"
+      },
+      "install": {
+        "title": "تثبيت امتداد",
+        "sourceLabel": "المصدر",
+        "placeholder": "⁦npm:@scope/name⁩ أو ⁦github:owner/repo⁩ أو مسار مجلد أو رابط أرشيف",
+        "recognizing": "جارٍ التعرّف…",
+        "preview": "معاينة",
+        "previewing": "جارٍ تجهيز المعاينة…",
+        "previewFailed": "لا يمكن معاينة هذا المصدر",
+        "githubAnonymous": "لا يوجد حساب ⁦GitHub⁩ مسجّل لهذا المضيف: الوصول مجهول ومحدود المعدل، والمستودعات الخاصة تتطلب حسابًا.",
+        "githubProblem": "لا يمكن استخدام حساب ⁦GitHub⁩ لهذا المضيف: {problem}",
+        "kinds": {
+          "npm": "حزمة ⁦npm⁩",
+          "github": "⁦GitHub⁩ · الفرع الافتراضي",
+          "githubRef": "⁦GitHub · {ref}⁩",
+          "dir": "مجلد محلي",
+          "archive": "رابط أرشيف",
+          "srn": "مركز الامتدادات الرسمي",
+          "index": "عنصر فهرس",
+          "other": "مصدر"
+        },
+        "notes": {
+          "npmExact": "إصدار محدد: لن تُعرض تحديثات.",
+          "npmTag": "يثبّت «⁦{tag}⁩» ويعرض التحديثات عند تغيّره.",
+          "githubDefault": "بلا مرجع: يُستخدم ⁦codeg-extension.zip⁩ من أحدث إصدار إن وُجد، وإلا فأحدث إيداع في الفرع الافتراضي. تُعرض الإيداعات الجديدة كتحديثات.",
+          "githubRef": "يثبّت هذا المرجع تحديدًا.",
+          "dir": "يُنسخ المجلد كلقطة؛ لا تؤثر التغييرات اللاحقة فيه على النسخة المثبّتة. لاستخدامه أثناء التعديل، حمّله كمجلد تطوير.",
+          "archive": "تُثبَّت تجزئة التنزيل عند التثبيت.",
+          "archivePinned": "يجب أن يطابق التنزيل التجزئة المحددة."
+        },
+        "formats": {
+          "title": "ما يمكنك كتابته",
+          "npm": "⁦npm:@scope/pkg⁩، ⁦npm:@scope/pkg@1.2.3⁩، ⁦npm:pkg@next⁩، أو اسم حزمة بلا بادئة",
+          "github": "⁦github:owner/repo[/subfolder][#ref]⁩ أو عنوان ⁦https://github.com/owner/repo/tree/…⁩",
+          "dir": "مسار مطلق على الجهاز الذي يعمل عليه خادم ⁦Codeg⁩؛ يُنسخ كلقطة",
+          "archive": "⁦https://…/x.zip⁩ أو ⁦.tgz⁩ (يعمل ⁦http⁩ أيضًا)، مع ⁦#sha256=…⁩ اختياريًا"
+        }
+      },
+      "preview": {
+        "title": {
+          "install": "تثبيت {title}",
+          "update": "تحديث {title}",
+          "replaceSource": "استبدال مصدر {title}",
+          "reinstall": "إعادة تثبيت {title}"
+        },
+        "confirm": {
+          "install": "تثبيت",
+          "update": "موافقة وتحديث",
+          "replaceSource": "موافقة واستبدال",
+          "reinstall": "إعادة التثبيت"
+        },
+        "notNow": "ليس الآن",
+        "repreview": "معاينة مجددًا",
+        "source": "المصدر",
+        "replace": {
+          "title": "المصدر",
+          "from": "الحالي",
+          "to": "الجديد",
+          "keeps": "تُحفظ بياناته وإعداداته وأسرار إعداداته. تُتحقق الإعدادات المحفوظة وفق الإصدار الجديد؛ وإن لم تتوافق ولم يمكن ترحيلها، ينتظر الامتداد حتى تملأها من جديد."
+        },
+        "versionChange": "الإصدار ⁦{from} → {to}⁩",
+        "agreeAgain": "يجب أن توافق مجددًا: تغيّرت الأذونات أو الشيفرة. إن لم توافق يبقى الإصدار الحالي.",
+        "runsCode": {
+          "title": "يشغّل شيفرة.",
+          "body": "يشغّل عمليات على الجهاز الذي يعمل عليه خادم ⁦Codeg⁩ بهويتك. لا يستجيب ⁦Codeg⁩ لاستدعاءاته إلا ضمن الأذونات أدناه، لكن هذا ليس عزلًا: يمكن لعملياته الوصول إلى كل ما تصل إليه. لا تثبّت إلا مصادر تثق بها."
+        },
+        "attention": "تحتاج إلى انتباه",
+        "changes": "تغييرات الأذونات",
+        "grants": "الأذونات المطلوبة",
+        "notes": "ملاحظات",
+        "fingerprint": "بصمة الموافقة ⁦{hash}⁩",
+        "failed": "لم يُثبَّت.",
+        "refused": {
+          "previewExpired": "انتهت صلاحية المعاينة. عاين مجددًا.",
+          "consentMismatch": "ما سيُثبَّت لم يعد ما رأيته. عاين مجددًا.",
+          "recordChanged": "تغيّر الامتداد بعد المعاينة. عاين مجددًا.",
+          "selectorMoved": "تغيّر المصدر بعد المعاينة، لذا لم يُثبَّت شيء. عاين مجددًا.",
+          "busy": "يجري تغيير آخر على هذا الامتداد. حاول مجددًا بعد قليل."
+        },
+        "installed": "ثُبّت {title}",
+        "updated": "حُدّث {title} إلى ⁦{version}⁩",
+        "settingsNeedRepair": "ثُبّت {title}. املأ إعداداته لبدء استخدامه.",
+        "updatedNeedsSettings": "حُدّث {title} إلى ⁦{version}⁩. راجع إعداداته لمواصلة استخدامه."
+      },
+      "uninstall": {
+        "title": "إلغاء تثبيت {title}؟",
+        "removes": "تُحذف ملفاته وبياناته وإعداداته وأسرار إعداداته.",
+        "removesWithSize": "تُحذف ملفاته وبياناته (⁦{size}⁩) وإعداداته وأسرار إعداداته.",
+        "afterwards": "تختفي عناصره في الشريط الجانبي ولوحاته فورًا. الجلسات الجارية التي تستدعي أدواته تتلقى «الامتداد معطّل، ابدأ جلسة جديدة»؛ وتبقى الجلسات السابقة قابلة للقراءة.",
+        "confirm": "إلغاء التثبيت",
+        "failed": "لم يُلغَ تثبيته.",
+        "done": "أُلغي تثبيت {title}"
+      },
+      "settings": {
+        "autoAnswer": "الرد على الأذونات تلقائيًا",
+        "autoAnswerHint": "يسمح لهذا الامتداد بالرد على طلبات أذونات الوكلاء نيابةً عنك (يُحتسب خطافه و⁦permissions/respond⁩ كلاهما). عند الإيقاف لا تسري ردوده أبدًا وتصلك الطلبات كالمعتاد. يوفّره ⁦Codeg⁩.",
+        "autoAnswerFailed": "تعذّر تغيير الرد التلقائي على الأذونات",
+        "noOtherSettings": "لا توجد إعدادات أخرى.",
+        "fromCodeg": "مقدَّم من Codeg"
+      },
+      "logs": {
+        "runtimeWithPid": "{runtime} · ⁦pid {pid}⁩",
+        "filter": "عرض",
+        "all": "الكل",
+        "warnings": "التحذيرات",
+        "errors": "الأخطاء",
+        "follow": "متابعة",
+        "copy": "نسخ",
+        "copied": "نُسخت الأسطر",
+        "copyFailed": "تعذّر نسخ الأسطر",
+        "label": "أسطر السجل",
+        "empty": "لا توجد أسطر بعد.",
+        "gap": "أُسقطت بعض الأسطر السابقة: لا يُحتفظ إلا بأحدثها.",
+        "failed": "تعذّرت قراءة السجلات.",
+        "retention": "يُحتفظ بآخر ⁦500⁩ سطر (⁦256 KB⁩) في الذاكرة، وتُكتب أيضًا في سجل ⁦Codeg⁩."
+      },
+      "sources": {
+        "title": "مصادر الامتدادات",
+        "description": "محفوظة على هذا الخادم ومشتركة بين كل النوافذ المتصلة به.",
+        "loadFailed": "تعذّرت قراءة مصادر الامتدادات.",
+        "refreshFailed": "تعذّر جلب الفهرس",
+        "removeFailed": "تعذّرت إزالة الفهرس",
+        "indexes": {
+          "title": "الفهارس",
+          "hint": "تظهر في مبدّل المصادر في «اكتشاف»",
+          "none": "لم تُضف فهارس.",
+          "insecure": "غير مشفّر",
+          "fetched": "الامتدادات: {count} · {time}",
+          "notFetched": "لم يُجلب بعد",
+          "fetchFailed": "فشل الجلب: {message}",
+          "refresh": "جلب {name} مجددًا",
+          "remove": "إزالة {name}",
+          "urlLabel": "رابط الفهرس",
+          "placeholder": "https://…/index.json",
+          "add": "إضافة",
+          "addFailed": "لم يُضف الفهرس."
+        },
+        "npm": {
+          "title": "npm",
+          "registry": "السجل",
+          "default": "الافتراضي",
+          "saveRegistry": "حفظ",
+          "useDefault": "استخدام الافتراضي",
+          "registryFailed": "تعذّر تغيير السجل",
+          "token": "الرمز المميز",
+          "tokenSet": "معيّن",
+          "tokenNotSet": "غير معيّن",
+          "setToken": "تعيين…",
+          "clearToken": "مسح",
+          "saveToken": "حفظ",
+          "tokenFailed": "تعذّر تغيير الرمز المميز",
+          "hint": "قد تنقص المرآة بعض الإصدارات؛ إن تعذّر العثور على أحدها فارجع إلى السجل الرسمي. يُحفظ الرمز المميز في مخزن مفاتيح ⁦Codeg⁩ نفسه، لا في مخزن أي امتداد."
+        },
+        "github": {
+          "title": "GitHub",
+          "none": "لا توجد مضيفات ⁦GitHub⁩ بعد.",
+          "signedIn": "مسجّل الدخول باسم ⁦{username}⁩",
+          "anonymous": "غير مسجّل الدخول · وصول مجهول",
+          "problem": "لا يمكن استخدام الحساب: {problem}",
+          "hint": "تُدار الحسابات في الإعدادات › التحكم في الإصدارات.",
+          "manage": "إدارة"
+        }
+      },
+      "dev": {
+        "title": "تحميل مجلد محلي (تطوير)",
+        "relinkTitle": "تغيّرت أذونات امتداد التطوير",
+        "folder": "المجلد",
+        "placeholder": "/path/to/my-extension",
+        "browse": "اختيار مجلد",
+        "localHint": "مجلد على هذا الحاسوب.",
+        "serverHint": "مسار على الجهاز الذي يعمل عليه خادم ⁦Codeg⁩.",
+        "explain": "تحميل مجلد يشغّل الشيفرة التي فيه. يُعاد تشغيلها عند تغيّر الملفات دون سؤال جديد؛ ولا تُسأل مجددًا إلا إذا تغيّرت أذوناتها.",
+        "next": "متابعة",
+        "reading": "جارٍ قراءة ما يطلبه المجلد…",
+        "trust": "أنت توافق على تشغيل الشيفرة في هذا المجلد. تُحفظ بياناتها وأسرارها منفصلة باسم ⁦{instance}⁩ ولا تدخل في النسخ الاحتياطي.",
+        "pausesInstalled": "تتوقف النسخة المثبّتة (⁦{version}⁩) مؤقتًا ما دام المجلد مرتبطًا، وتستأنف عند فك الربط.",
+        "changes": "ما الذي تغيّر",
+        "stoppedUntilConfirmed": "إلى أن تؤكد، يبقى امتداد التطوير هذا متوقفًا. الأدوات الجديدة لا تصل إلا إلى الجلسات الجديدة.",
+        "changedAgain": "تغيّرت الأذونات مرة أخرى. راجعها مجددًا.",
+        "trustAndLoad": "الوثوق والتحميل",
+        "confirm": "تأكيد",
+        "linked": "حُمّل ⁦{instance}⁩. يُعاد تحميله عند تغيّر المجلد.",
+        "pausedNote": "النسخة المثبّتة متوقفة مؤقتًا حتى تفك ربط المجلد.",
+        "failed": "لم يُحمَّل المجلد.",
+        "consentRequired": "تغيّرت أذوناته: أكّد لتشغيله مجددًا",
+        "unlinked": "فُكّ ربط المجلد",
+        "unlinkedResumes": "فُكّ ربط المجلد. تعمل النسخة المثبّتة من هذا الامتداد مجددًا إن وُجدت.",
+        "unlinkFailed": "تعذّر فك ربط المجلد"
+      },
+      "discover": {
+        "source": "المصدر",
+        "official": "الرسمي",
+        "kind": "امتداد",
+        "fromIndex": "من {name}",
+        "installed": "مثبّت ⁦{version}⁩",
+        "install": "تثبيت",
+        "update": "تحديث",
+        "noVersion": "لا يوجد لهذا العنصر إصدار قابل للتثبيت",
+        "entries": "الامتدادات في {name}",
+        "empty": "لا يضم هذا الفهرس أي امتدادات.",
+        "noMatch": "لا يوجد امتداد في هذا الفهرس يطابق البحث.",
+        "loadFailed": "تعذّرت قراءة هذا الفهرس.",
+        "switchOff": "فعّل «تجريبي: الامتدادات» في الإعدادات › عام لتثبيت الامتدادات.",
+        "catalogOff": "على Codeg هذا، أُغلق مركز الامتدادات الرسمي فقط. لا يزال بالإمكان تثبيت الامتدادات من فهرس أو npm أو GitHub أو رابط أو مجلد محلي.",
+        "searchLabel": "البحث في هذا الفهرس",
+        "searchPlaceholder": "ابحث عن امتدادات في هذا الفهرس",
+        "manage": "إدارة"
+      },
+      "channel": {
+        "official": "مركز الامتدادات الرسمي في Codeg",
+        "npm": "npm",
+        "github": "GitHub",
+        "directory": "مجلد على هذا الكمبيوتر",
+        "archive": "رابط تنزيل",
+        "index": "فهرس الامتدادات ⁦{name}⁩",
+        "dev": "مجلد تطوير (مرتبط)"
+      },
+      "badge": {
+        "needsConsent": "تأكيد",
+        "on": "مفعّل",
+        "running": "قيد التشغيل",
+        "idle": "في الانتظار",
+        "starting": "قيد البدء",
+        "restarting": "قيد إعادة التشغيل",
+        "stopping": "قيد الإيقاف",
+        "errored": "خطأ",
+        "needsNode": "يتطلب Node.js",
+        "unknown": "غير معروف",
+        "disabled": "معطّل",
+        "needsSettings": "يحتاج إعدادًا",
+        "needsNewerCodeg": "حدّث Codeg",
+        "unsupported": "غير مدعوم",
+        "paused": "متوقف مؤقتًا",
+        "cleaning": "قيد التنظيف",
+        "updating": "قيد التحديث"
+      },
+      "version": {
+        "title": "الإصدار",
+        "devHint": "إصدار المجلد؛ يُعاد تحميله عند حفظ التغييرات",
+        "devNoCheck": "لا يُتحقق من التحديثات",
+        "updating": "قيد التحديث",
+        "available": "يتوفر تحديث",
+        "latest": "أحدث إصدار",
+        "pinned": "إصدار مثبّت",
+        "current": "الحالي",
+        "next": "الإصدار الجديد",
+        "newer": "أحدث",
+        "installedOn": "ثُبّت في {date}",
+        "updateHint": "قبل التحديث سترى إن كانت الأذونات تتغير.",
+        "updateTo": "التحديث إلى v{version}…",
+        "update": "تحديث…",
+        "revision": "الإصدار رقم {revision}"
+      },
+      "strip": {
+        "resident": "عملية دائمة",
+        "onDemand": "يبدأ عند الحاجة",
+        "pid": "pid {pid}",
+        "watching": "يُعاد تحميله عند تغيّر المجلد",
+        "idleHint": "يبدأ عند الحاجة ويتوقف بعد فترة خمول",
+        "noCode": "لا يشغّل أي شيفرة",
+        "disabledHint": "أُزيلت لوحاته وعناصر الشريط الجانبي وأدواته وخطافاته؛ الإعدادات والبيانات محفوظة",
+        "disabledNoCodeHint": "أُزيل ما يضيفه؛ فعّله لاستعادته",
+        "needsSettings": "يحتاج إلى إعدادات قبل أن يعمل",
+        "needsSettingsHint": "املأ الإعدادات المطلوبة واحفظ؛ سيبدأ تلقائيًا",
+        "fill": "املأ"
+      },
+      "tabs": {
+        "about": "حول",
+        "settings": "الإعدادات",
+        "grants": "الأذونات والمساهمات",
+        "logs": "السجلات"
+      }
+    },
+    "U3": {
+      "devName": "{name} (تطوير)",
+      "commandFailed": "تعذّر على {name} تنفيذ الأمر",
+      "palette": {
+        "title": "لوحة الأوامر",
+        "placeholder": "اكتب أمرًا أو اسم امتداد…",
+        "empty": "لا توجد أوامر مطابقة",
+        "extensionCommands": "أوامر الامتدادات",
+        "keybindingClash": "يتعارض مع اختصار مدمج، غير مفعّل"
+      },
+      "badge": {
+        "attention": "{count, plural, one {عنصر واحد يحتاج إلى انتباه} two {عنصران يحتاجان إلى انتباه} few {# عناصر تحتاج إلى انتباه} many {# عنصرًا يحتاج إلى انتباه} other {# عنصر يحتاج إلى انتباه}}",
+        "error": "{count, plural, one {خطأ واحد} two {خطآن} few {# أخطاء} many {# خطأً} other {# خطأ}}"
+      },
+      "nav": {
+        "group": "الامتدادات"
+      },
+      "page": {
+        "untitled": "امتداد",
+        "unavailable": "هذه الصفحة غير متاحة حاليًا."
+      },
+      "notify": {
+        "open": "فتح",
+        "openFailed": "تعذّر الفتح"
+      }
+    },
+    "U4": {
+      "loading": "جارٍ تحميل الإعدادات…",
+      "loadFailed": "تعذّر تحميل الإعدادات: {message}",
+      "retry": "إعادة المحاولة",
+      "noSettings": "لا توجد إعدادات لهذا الامتداد.",
+      "repair": {
+        "title": "أكمل الإعدادات",
+        "hint": "املأ الحقول أدناه ثم احفظ. يبدأ الامتداد بمجرد اكتمال إعداداته."
+      },
+      "issueAt": "{key}: {message}",
+      "changed": "تغيّرت الإعدادات منذ فتحت النموذج. يعرض النموذج الآن الإعدادات الحالية؛ راجعها ثم احفظ مرة أخرى.",
+      "fixFields": "أصلح الحقول المحددة قبل الحفظ.",
+      "saveFailed": "تعذّر حفظ الإعدادات: {message}",
+      "resetFailed": "تعذّرت استعادة القيم الافتراضية: {message}",
+      "busy": "لا يزال تغيير آخر قيد الحفظ.",
+      "choose": "اختر…",
+      "actions": {
+        "save": "حفظ",
+        "reset": "استعادة القيم الافتراضية",
+        "cancel": "إلغاء",
+        "close": "إغلاق"
+      },
+      "range": {
+        "between": "{min}–{max}",
+        "atLeast": "على الأقل {min}",
+        "atMost": "على الأكثر {max}"
+      },
+      "type": {
+        "string": "نص",
+        "number": "رقم",
+        "integer": "عدد صحيح",
+        "boolean": "قيمة تشغيل أو إيقاف"
+      },
+      "problem": {
+        "notAnObject": "الإعدادات المحفوظة ليست بصيغة صالحة.",
+        "unknownKey": "هذا الإعداد لم يعد موجودًا؛ يُحذف عند الحفظ.",
+        "secretInValues": "حُفظ سرّ كقيمة عادية؛ يُحذف عند الحفظ.",
+        "wrongType": "أدخل قيمة من نوع {type}.",
+        "notAllowed": "اختر إحدى القيم المدرجة.",
+        "belowMin": "يجب ألا يقل عن {min}.",
+        "aboveMax": "يجب ألا يزيد عن {max}.",
+        "required": "مطلوب.",
+        "secretRequired": "مطلوب. عيّن قيمة.",
+        "notANumber": "أدخل رقمًا.",
+        "notAnInteger": "أدخل عددًا صحيحًا."
+      },
+      "secret": {
+        "badge": "سرّي",
+        "set": "معيّن",
+        "notSet": "غير معيّن",
+        "setAction": "تعيين…",
+        "replace": "استبدال…",
+        "clear": "مسح",
+        "setLabel": "تعيين {title}",
+        "clearLabel": "مسح {title}",
+        "dialogTitle": "تعيين {title}",
+        "dialogHint": "تُحفظ القيمة بأمان ولن تُعرض مرة أخرى.",
+        "inputLabel": "القيمة",
+        "cancel": "إلغاء",
+        "confirm": "حفظ",
+        "failed": "تعذّر حفظ السرّ: {message}"
+      },
+      "saved": "تم الحفظ"
+    },
+    "U5": {
+      "loading": "جارٍ تحميل اللوحة…",
+      "empty": "لا يوجد ما يُعرض بعد.",
+      "problem": {
+        "title": "تعذّر عرض هذه اللوحة",
+        "invalid": "تخطيطها ليس بصيغة يستطيع ⁦Codeg⁩ رسمها.",
+        "invalidElement": "تخطيطها ليس بصيغة يستطيع ⁦Codeg⁩ رسمها: العنصر «{element}» غير سليم أو يشير إلى عنصر غير موجود.",
+        "forbidden": "تصل إلى خاصية محمية: {path}",
+        "cycle": "عناصرها يحتوي بعضها بعضًا في حلقة.",
+        "tooManyElements": "تحتوي على أكثر من {max} عنصر.",
+        "overBudget": "رسمها يتطلب عملًا أكثر من اللازم (الحد {max} خطوة).",
+        "crashed": "توقفت بسبب خطأ.",
+        "loadFailed": "تعذّر تحميل شيفرة اللوحة. إذا كان ⁦Codeg⁩ قد حُدّث للتو، فأعد تحميل النافذة.",
+        "retry": "إعادة المحاولة",
+        "reload": "إعادة تحميل النافذة"
+      },
+      "notice": {
+        "forbidden": "رُفض تحديث: يصل إلى خاصية محمية ({path}).",
+        "overBudget": "لم يُعرض تحديث: رسم اللوحة سيتطلب عملًا أكثر من اللازم.",
+        "dismiss": "إغلاق"
+      },
+      "action": {
+        "invalid": "ينقص إجراء اللوحة ما يحتاج إليه",
+        "failed": "فشل إجراء اللوحة",
+        "unavailable": "لا يمكن فتح هذا هنا",
+        "noComposer": "لا يوجد مربع رسالة لملئه",
+        "copied": "تم النسخ",
+        "copyFailed": "تعذّر النسخ",
+        "unsupportedUrl": "لا يمكن فتح هذا الرابط",
+        "launchTooLarge": "بيانات تشغيل اللوحة كبيرة جدًا (4 كيلوبايت كحد أقصى)",
+        "launchFailed": "لا يمكن فتح تلك اللوحة هنا"
+      },
+      "confirm": {
+        "confirm": "تأكيد",
+        "cancel": "إلغاء"
+      }
+    },
+    "U6": {
+      "fromExtension": "من امتداد",
+      "themeGroupTitle": "من الامتدادات",
+      "terminalColors": {
+        "sectionTitle": "ألوان الطرفية",
+        "sectionDescription": "الألوان التي تستخدمها الطرفية للنص والخلفية. يمكن للامتدادات إضافة مخططات ألوان.",
+        "label": "مخطط ألوان الطرفية",
+        "follow": "اتباع سمة الواجهة"
+      },
+      "darkOnly": "داكن فقط",
+      "lightOnly": "فاتح فقط",
+      "darkOnlyHint": "«{title}» للوضع الداكن فقط. في الوضع الفاتح تُستخدم ألوان Codeg الافتراضية.",
+      "lightOnlyHint": "«{title}» للوضع الفاتح فقط. في الوضع الداكن تُستخدم ألوان Codeg الافتراضية.",
+      "switchToDark": "التبديل إلى الوضع الداكن",
+      "switchToLight": "التبديل إلى الوضع الفاتح"
+    },
+    "X3": {
+      "sentBy": "أرسلها الامتداد {name}",
+      "rewrittenBy": "أعاد الامتداد {names} صياغتها",
+      "viewOriginal": "عرض النص الأصلي",
+      "originalTitle": "ما كتبته",
+      "originalLoading": "جارٍ التحميل…",
+      "originalUnavailable": "النص الأصلي لم يعد متاحًا.",
+      "appendedBy": "سياق أضافه الامتداد {name}",
+      "denied": "منع امتداد إرسال هذه الرسالة",
+      "deniedBy": "منع الامتداد «{name}» إرسال هذه الرسالة",
+      "deniedKept": "عادت رسالتك إلى مربع الرسائل.",
+      "steerDenied": "منع امتداد إرسال هذه الرسالة",
+      "noteDenied": "منع امتداد إرسال هذه الملاحظة",
+      "answerRefused": "لم تُقبل الإجابة: {reason}",
+      "resendFailed": "تعذّرت إعادة إرسال الملاحظة"
+    },
+    "B1": {
+      "slashFailed": "تعذّر على {extension} تنفيذ /{name}",
+      "commandFailed": "تعذّر على {extension} تنفيذ الأمر",
+      "panelUnavailable": "لوحة {extension} غير متاحة الآن",
+      "searchPlaceholder": "بحث",
+      "searching": "جارٍ البحث…",
+      "searchEmpty": "لم يُعثر على شيء",
+      "searchFailed": "فشل البحث",
+      "attachFailed": "تعذّر على {extension} إرفاق العنصر",
+      "moreActions": "إجراءات الامتدادات"
+    },
+    "B2": {
+      "timeline": {
+        "label": "عناصر الامتدادات",
+        "unavailable": "هذا العنصر من الامتداد {name}، وهو غير مفعّل الآن.",
+        "unsupported": "لا يستطيع الامتداد {name} عرض هذا العنصر الآن."
+      },
+      "tool": {
+        "shownBy": "يعرضه الامتداد {name}",
+        "showOriginal": "عرض المحتوى الأصلي",
+        "showExtension": "عرض واجهة الامتداد"
+      }
+    },
+    "B3": {
+      "actionFailed": "لم يكتمل إجراء الامتداد",
+      "panelUnavailable": "لوحة الامتداد هذه غير متاحة الآن",
+      "actionsMenu": "إجراءات الامتدادات",
+      "moreActions": "مزيد من إجراءات الامتدادات"
+    },
+    "B4": {
+      "view": {
+        "heading": "عرض الشريط الجانبي",
+        "conversations": "المحادثات"
+      },
+      "badge": {
+        "label": "{title}: {text}"
+      }
+    },
+    "B5": {
+      "openWith": "فتح باستخدام",
+      "openedWith": "فتح باستخدام: {viewer}",
+      "codegView": "محرر Codeg",
+      "fromExtension": "من الامتداد {name}",
+      "loading": "جارٍ تحميل الملف…",
+      "unavailable": "هذا العارض غير متاح الآن. اختر محرر Codeg لمتابعة العمل على الملف.",
+      "loadFailed": "تعذّر على Codeg قراءة هذا الملف أو حفظه، لذا لا يستطيع العارض عرضه. اختر محرر Codeg لمعرفة السبب."
+    },
+    "B6": {
+      "fromExtension": "من الامتداد {name}",
+      "choose": "اختر…",
+      "loading": "جارٍ التحميل…",
+      "noOptions": "لا توجد خيارات",
+      "searchPlaceholder": "بحث…",
+      "noResults": "لا توجد نتائج",
+      "resultsLabel": "نتائج {title}",
+      "chosen": "المختار: {title}",
+      "optionsFailed": "تعذّر تحميل الخيارات: {message}",
+      "applyFailed": "تعذّر تطبيق الاختيار: {message}",
+      "startsFrom": "يبدأ من {ref}",
+      "startFromHead": "البدء من HEAD بدلًا من ذلك"
+    },
+    "B7": {
+      "fromExtension": "من الامتداد {name}",
+      "unnamedSource": "استخدام الامتداد"
+    },
+    "SK": {
+      "authoringSkill": {
+        "name": "كتابة الامتدادات",
+        "description": "يعلّم الوكيل كتابة امتدادات Codeg باستخدام SDK، ثم فحصها وتحميلها باستخدام codeg-cli.",
+        "usage": "اكتب /codeg-extension-authoring متبوعًا بما يجب أن يفعله الامتداد، مثل /codeg-extension-authoring عنصر في شريط الحالة يعدّ الأوامر المحظورة اليوم. في Codex استخدم $codeg-extension-authoring. يفحص الوكيل عمله باستخدام codeg-cli extension validate ويحمّله باستخدام codeg-cli extension dev، الذي يتطلب تشغيل الوصول عبر سطر الأوامر. تتوفر المهارة للوكيل في المحادثات التي تبدأ بعد تفعيلها.",
+        "nameTaken": "مهارة لك باسم codeg-extension-authoring تعترض الطريق. أعد تسميتها في المهارات › يديرها Codeg لتستخدم المهارة المدمجة."
+      }
+    },
+    "W1": {}
   }
 }

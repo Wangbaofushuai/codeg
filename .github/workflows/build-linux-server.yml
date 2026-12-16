@@ -71,7 +71,7 @@ jobs:
         working-directory: src-tauri
         run: |
           cargo build --release --bin codeg-server --no-default-features --features server-bin
-          cargo build --release --bin codeg-mcp --no-default-features --features mcp-bin
+          cargo build --release -p codeg-mcp
 
       - name: Package linux-x64 bundle
         if: ${{ !inputs.frontend_only }}
